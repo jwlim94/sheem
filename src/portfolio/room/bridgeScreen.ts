@@ -1,14 +1,16 @@
 /**
  * His screens at Bridge (BridgeDesk.tsx), in our own style (no Bridge marks;
- * made-up listings, as the flight's):
- * - the monitor: the business marketplace he built: its natural-language
- *   search (the flight's query), filters, listing cards down the left
- *   (picture, category, name, town, asking price and SDE), the map on the
- *   right with clusters and pins; one listing at a time hovered, its pin
- *   lit, while his hand is on the trackpad;
- * - the laptop: the valuation pipeline's code (his résumé: tax returns and
- *   P&Ls turned into structured financials, SDE and a value), typed as he
- *   types.
+ * made-up listings, as the flight's). Only what a visitor to its site could
+ * see, nothing of how it works inside (2026-12-01, the user's call, while
+ * working there: no valuation formula or pipeline, no internal figures, no
+ * customers):
+ * - the monitor: the business marketplace for buyers: a search (the
+ *   flight's), filters, listing cards down the left (picture, category,
+ *   name, town, asking price and cash flow), the map on the right with
+ *   clusters and pins; one listing at a time hovered, its pin lit, while
+ *   his hand is on the trackpad;
+ * - the laptop: the marketplace's listing card, as front-end code, typed as
+ *   he types.
  */
 
 const SANS =
@@ -25,7 +27,8 @@ type Listing = {
   title: string;
   where: string;
   price: string;
-  sde: string;
+  /** Cash flow a year. */
+  cashFlow: string;
   /** Its pin on the map, 0..1 across and down. */
   pin: [number, number];
   /** Its picture's gradient. */
@@ -38,7 +41,7 @@ const LISTINGS: Listing[] = [
     title: 'Specialty Coffee Roaster & Café',
     where: 'Lehi, UT',
     price: '$850K',
-    sde: '$240K',
+    cashFlow: '$240K',
     pin: [0.36, 0.3],
     tone: ['#c79a6b', '#6e4630'],
   },
@@ -47,7 +50,7 @@ const LISTINGS: Listing[] = [
     title: 'Established HVAC Service Company',
     where: 'Orem, UT',
     price: '$1.4M',
-    sde: '$410K',
+    cashFlow: '$410K',
     pin: [0.55, 0.52],
     tone: ['#9fb7c9', '#4b6478'],
   },
@@ -56,7 +59,7 @@ const LISTINGS: Listing[] = [
     title: 'Boutique Fitness Studio',
     where: 'American Fork, UT',
     price: '$420K',
-    sde: '$130K',
+    cashFlow: '$130K',
     pin: [0.42, 0.42],
     tone: ['#d8a3a0', '#8a4f5c'],
   },
@@ -65,7 +68,7 @@ const LISTINGS: Listing[] = [
     title: 'IT Managed Services Firm',
     where: 'Provo, UT',
     price: '$1.2M',
-    sde: '$360K',
+    cashFlow: '$360K',
     pin: [0.62, 0.7],
     tone: ['#a9b6d8', '#4a5888'],
   },
@@ -74,7 +77,7 @@ const LISTINGS: Listing[] = [
     title: 'Auto Repair & Tire Shop',
     where: 'Pleasant Grove, UT',
     price: '$980K',
-    sde: '$290K',
+    cashFlow: '$290K',
     pin: [0.5, 0.36],
     tone: ['#b9b3a6', '#5d5a52'],
   },
@@ -83,13 +86,13 @@ const LISTINGS: Listing[] = [
     title: 'Outdoor Gear Retailer',
     where: 'Springville, UT',
     price: '$640K',
-    sde: '$175K',
+    cashFlow: '$175K',
     pin: [0.72, 0.84],
     tone: ['#a8c39a', '#4f6b44'],
   },
 ];
 export const LISTING_COUNT = LISTINGS.length;
-const QUERY = 'profitable businesses in Utah County under $1.5M';
+const QUERY = 'businesses for sale in Utah County';
 
 /** The marketplace, `hover` the listing under his pointer. */
 export function drawMarket(ctx: CanvasRenderingContext2D, hover: number) {
@@ -124,7 +127,7 @@ export function drawMarket(ctx: CanvasRenderingContext2D, hover: number) {
   ctx.fillStyle = '#ffffff';
   ctx.font = `600 18px ${SANS}`;
   ctx.fillText('Search', 830, 37);
-  ['Price < $1.5M', 'Utah County', 'Profitable', 'Sort: SDE'].forEach(
+  ['Price < $1.5M', 'Utah County', 'Profitable', 'Sort: Newest'].forEach(
     (chip, i) => {
       ctx.font = `500 15px ${SANS}`;
       const cw = ctx.measureText(chip).width + 26,
@@ -193,11 +196,11 @@ export function drawMarket(ctx: CanvasRenderingContext2D, hover: number) {
     ctx.font = `700 12px ${SANS}`;
     ctx.fillStyle = '#8a8f99';
     ctx.fillText('ASKING', x + 14, y + 158);
-    ctx.fillText('SDE', x + 130, y + 158);
+    ctx.fillText('CASH FLOW', x + 130, y + 158);
     ctx.font = `700 19px ${SANS}`;
     ctx.fillStyle = '#1d1f24';
     ctx.fillText(l.price, x + 14, y + 180);
-    ctx.fillText(l.sde, x + 130, y + 180);
+    ctx.fillText(l.cashFlow, x + 130, y + 180);
   });
   // The map on the right: land, the lake, roads, clusters and pins.
   const mx = 700,
@@ -287,29 +290,29 @@ export function drawMarket(ctx: CanvasRenderingContext2D, hover: number) {
   ctx.textBaseline = 'alphabetic';
 }
 
-const CODE = `import { extractTables } from './ocr';
-import { model } from './model';
-import { Financials, FinancialsSchema } from './schema';
+const CODE = `import { formatPrice } from '../shared/format';
+import type { Listing } from './types';
 
-// Tax returns and P&Ls in, structured financials out.
-export async function extractFinancials(doc: TaxReturn | PnL) {
-  const pages = await extractTables(doc);
-  const fields = await model.parse(pages, FinancialsSchema);
-  return Financials.from({
-    revenue: fields.grossReceipts,
-    cogs: fields.costOfGoodsSold,
-    expenses: fields.totalDeductions,
-    addBacks: [fields.depreciation, fields.interest, fields.ownerPay],
-  });
-}
+type Props = {
+  listing: Listing;
+  saved: boolean;
+  onSave: (id: string) => void;
+};
 
-// Seller's discretionary earnings: what the owner takes home.
-export function sde(f: Financials) {
-  return f.revenue - f.cogs - f.expenses + sum(f.addBacks);
-}
-
-export function valuation(f: Financials, multiple: number) {
-  return { sde: sde(f), value: sde(f) * multiple };
+// One business for sale, as a card in the list.
+export function ListingCard({ listing, saved, onSave }: Props) {
+  return (
+    <article className='listing-card'>
+      <img src={listing.photo} alt='' />
+      <span className='category'>{listing.category}</span>
+      <h3>{listing.title}</h3>
+      <p className='where'>{listing.city}, {listing.state}</p>
+      <p className='price'>{formatPrice(listing.askingPrice)}</p>
+      <button onClick={() => onSave(listing.id)}>
+        {saved ? 'Saved' : 'Save'}
+      </button>
+    </article>
+  );
 }
 `;
 export const CODE_LEN = CODE.length;
@@ -320,7 +323,7 @@ const KEYWORDS =
 /** The laptop's editor (our dark style): a file tree, a tab, the code typed
  *  so far (`typed` characters) with simple colours and a caret, line
  *  numbers; the view scrolls to keep the caret in sight. */
-export function drawValuationCode(
+export function drawListingCode(
   ctx: CanvasRenderingContext2D,
   typed: number,
   caret: boolean
@@ -337,18 +340,18 @@ export function drawValuationCode(
   ctx.fillRect(198, 6, 200, 34);
   ctx.font = `500 16px ${SANS}`;
   ctx.fillStyle = '#d7dae0';
-  ctx.fillText('extract.ts', 218, 29);
+  ctx.fillText('ListingCard.tsx', 218, 29);
   [
-    'valuation',
-    '  ocr.ts',
-    '  model.ts',
-    '  schema.ts',
-    '  extract.ts',
-    '  report.ts',
     'marketplace',
-    '  search.ts',
+    '  ListingCard.tsx',
+    '  ListingList.tsx',
+    '  Filters.tsx',
+    '  SavedListings.tsx',
+    '  types.ts',
+    'shared',
+    '  format.ts',
   ].forEach((f, i) => {
-    ctx.fillStyle = f.includes('extract') ? '#e5e8ee' : '#8b93a1';
+    ctx.fillStyle = f.includes('ListingCard') ? '#e5e8ee' : '#8b93a1';
     ctx.font = `400 15px ${SANS}`;
     ctx.fillText(f, 14, 34 + i * 26);
   });
@@ -435,29 +438,19 @@ export function drawInbox(ctx: CanvasRenderingContext2D) {
       '9:42 AM',
     ],
     [
-      'Valuation Team',
+      'Valuations',
       'Certified valuation ready',
       'Coffee roaster: report attached',
       '9:15 AM',
     ],
-    [
-      'Credit Union Partners',
-      'Vendor review: approved',
-      'Thanks for the security docs',
-      '8:58 AM',
-    ],
+    ['Design', 'New listing page', 'Mockups ready for review', '8:58 AM'],
     [
       'Marketplace',
       'New buyer inquiry',
       'Boutique fitness studio, Lehi',
       '8:30 AM',
     ],
-    [
-      'Mike R.',
-      'Q4 seller pipeline',
-      'Twelve owners ready to list',
-      'Yesterday',
-    ],
+    ['Mike R.', 'Lunch on Friday?', 'Tacos at the usual place', 'Yesterday'],
     [
       'Events',
       'Utah ETA meetup: speakers',
@@ -517,8 +510,8 @@ export function drawInbox(ctx: CanvasRenderingContext2D) {
     'at $1.4M, with a 90-day close.',
     '',
     'Can we send over the updated valuation report',
-    'and the data room checklist by Friday? The',
-    'lender wants the SDE add-backs broken out.',
+    'and the data room checklist by Friday?',
+    'Happy to jump on a call if that helps.',
     '',
     'Thanks,',
     'Sarah',
@@ -538,9 +531,8 @@ export function drawInbox(ctx: CanvasRenderingContext2D) {
   });
 }
 
-/** The COO's laptop: a listing's financial statements (the coffee roaster
- *  on the marketplace: its TTM SDE is the card's $240K), in a spreadsheet,
- *  the income statement's years side by side, the add-backs, SDE. */
+/** The COO's laptop: a listing's income statement (the coffee roaster on
+ *  the marketplace), in a spreadsheet, its years side by side. */
 export function drawFinancials(ctx: CanvasRenderingContext2D) {
   const w = LAPTOP_W,
     h = LAPTOP_H;
@@ -549,7 +541,7 @@ export function drawFinancials(ctx: CanvasRenderingContext2D) {
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#f3f4f7';
   ctx.fillRect(0, 0, w, 44);
-  ['Income Statement', 'Balance Sheet', 'Cash Flow', 'Add-backs'].forEach(
+  ['Income Statement', 'Balance Sheet', 'Cash Flow', 'Photos'].forEach(
     (t, i) => {
       ctx.font = `${i === 0 ? 700 : 500} 14px ${SANS}`;
       const x = 16 + [0, 150, 270, 365][i];
@@ -566,7 +558,7 @@ export function drawFinancials(ctx: CanvasRenderingContext2D) {
   ctx.fillText('Specialty Coffee Roaster & Café', 20, 82);
   ctx.fillStyle = '#6b707a';
   ctx.font = `500 14px ${SANS}`;
-  ctx.fillText('Income statement · USD · from tax returns and P&Ls', 20, 104);
+  ctx.fillText('Income statement · USD', 20, 104);
   const cols = ['2022', '2023', '2024', 'TTM'],
     rows: [string, number[], number][] = [
       ['Revenue', [1120000, 1240000, 1310000, 1352000], 1],
@@ -574,9 +566,8 @@ export function drawFinancials(ctx: CanvasRenderingContext2D) {
       ['Gross profit', [739200, 818400, 864600, 892300], 1],
       ['Operating expenses', [-612000, -655000, -690000, -702300], 0],
       ['EBITDA', [127200, 163400, 174600, 190000], 1],
-      ["Owner's compensation", [45000, 45000, 45000, 45000], 0],
-      ['Depreciation, one-time', [5000, 5000, 5000, 5000], 0],
-      ['SDE', [177200, 213400, 224600, 240000], 2],
+      ['Interest and taxes', [-31800, -40900, -43600, -47500], 0],
+      ['Net income', [95400, 122500, 131000, 142500], 2],
     ];
   const x0 = 20,
     cw = 150,
@@ -610,12 +601,11 @@ export function drawFinancials(ctx: CanvasRenderingContext2D) {
       ctx.textAlign = 'left';
     });
   });
-  // Under it: the multiple and the value.
+  // Under it: the asking price and the trend.
   const y = y0 + 34 + rows.length * 38 + 36;
   ctx.fillStyle = '#1d1f24';
   ctx.font = `600 15px ${SANS}`;
   ctx.fillText('Asking  $850,000', x0 + 12, y);
-  ctx.fillText('Multiple of TTM SDE  3.5×', x0 + 220, y);
   ctx.fillStyle = '#2f8f5b';
-  ctx.fillText('Revenue +3.2% TTM', x0 + 500, y);
+  ctx.fillText('Revenue +3.2% TTM', x0 + 220, y);
 }

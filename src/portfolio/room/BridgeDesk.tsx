@@ -19,7 +19,7 @@ import {
   drawFinancials,
   drawInbox,
   drawMarket,
-  drawValuationCode,
+  drawListingCode,
   LAPTOP_H,
   LAPTOP_W,
   LISTING_COUNT,
@@ -263,9 +263,9 @@ export function TeamLaptops() {
 /**
  * His desk at Bridge (bridge-local; bridge.ts): his monitor ahead, the
  * marketplace he built on it; his laptop on its stand at its right, turned
- * to him, the valuation pipeline's code on it; the keyboard and trackpad
- * he works at (the room's), his blue tumbler at his left (Neighbor's). His
- * hands drive them (`work`): typing, the code goes on; on the trackpad, a
+ * to him, the marketplace's listing card as code on it; the keyboard and
+ * trackpad he works at (the room's), his blue tumbler at his left
+ * (Neighbor's). His hands drive them (`work`): typing, the code goes on; on the trackpad, a
  * listing is hovered, its pin lit on the map.
  */
 export function BridgeDesk({
@@ -329,7 +329,7 @@ export function BridgeDesk({
     }
     if (code !== v.code) {
       v.code = code;
-      drawValuationCode(live.current.laptop.ctx, typed, caret);
+      drawListingCode(live.current.laptop.ctx, typed, caret);
       live.current.laptop.texture.needsUpdate = true;
     }
   });

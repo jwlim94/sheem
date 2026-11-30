@@ -456,7 +456,7 @@ const CARDS = [
     category: 'Food & Beverage',
     title: 'Specialty Coffee Roaster & Café',
     price: '$850K',
-    sde: '$240K',
+    cashFlow: '$240K',
     from: '#c79a6b',
     to: '#6e4630',
     icon: 'M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M11 3v3',
@@ -465,7 +465,7 @@ const CARDS = [
     category: 'Home Services',
     title: 'Established HVAC Service Company',
     price: '$1.4M',
-    sde: '$410K',
+    cashFlow: '$410K',
     from: '#9fb7c9',
     to: '#4b6478',
     icon: 'M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 4c3 0 3 4 0 6M20 12c0 3-4 3-6 0M12 20c-3 0-3-4 0-6M4 12c0-3 4-3 6 0',
@@ -474,7 +474,7 @@ const CARDS = [
     category: 'Health & Fitness',
     title: 'Boutique Fitness Studio',
     price: '$420K',
-    sde: '$130K',
+    cashFlow: '$130K',
     from: '#d8a3a0',
     to: '#8a4f5c',
     icon: 'M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10',
@@ -483,7 +483,7 @@ const CARDS = [
     category: 'Technology',
     title: 'IT Managed Services Firm',
     price: '$1.2M',
-    sde: '$360K',
+    cashFlow: '$360K',
     from: '#a9b6d8',
     to: '#4a5888',
     icon: 'M4 5h16v10H4zM9 19h6M12 15v4',
@@ -491,7 +491,7 @@ const CARDS = [
 ];
 
 /** A listing's card, as the marketplace shows one, small: its picture (a
- *  gradient and an icon), category, name, town, asking price and SDE; its
+ *  gradient and an icon), category, name, town, asking price and cash flow; its
  *  point down to the building. Drawn at twice its size, for sharpness. */
 function cardTexture(card: (typeof CARDS)[number]) {
   const w = 600,
@@ -550,11 +550,11 @@ function cardTexture(card: (typeof CARDS)[number]) {
   c.fillStyle = '#7d808a';
   c.font = font(700, 18);
   c.fillText('ASKING', x, 152);
-  c.fillText('SDE', x + 150, 152);
+  c.fillText('CASH FLOW', x + 150, 152);
   c.fillStyle = '#1d1d20';
   c.font = font(700, 29);
   c.fillText(card.price, x, 180);
-  c.fillText(card.sde, x + 150, 180);
+  c.fillText(card.cashFlow, x + 150, 180);
   const t = new CanvasTexture(el);
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 4;

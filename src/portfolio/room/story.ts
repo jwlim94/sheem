@@ -452,11 +452,11 @@ export const BRIDGE_SWITCH = 0.97;
  * office seen through its west glass from the corridor, the whiteboard on
  * its far wall, as through his window from outside; the camera comes in
  * through the open door and across the room to the whiteboard (Bridge, what
- * it is for, his valuation pipeline, the marketplace); it turns round to
- * him at his desk against the south wall, over his right shoulder: his
- * monitor (the marketplace), his laptop on its stand (the pipeline's code);
- * up to the room's north-west, high, over him and the CEO at their desks;
- * his Bridge card (held).
+ * it is for, value and exit for sellers, the marketplace for buyers); it
+ * turns round to him at his desk against the south wall, over his right
+ * shoulder: his monitor (the marketplace), his laptop on its stand (a
+ * listing card's code); up to the room's north-west, high, over him and the
+ * CEO at their desks; his Bridge card (held).
  */
 /**
  * Beats of the ending (0..1; 2026-11-22, the user's call): Bridge's card

@@ -30,21 +30,6 @@ import {
 } from './story';
 import './room.css';
 
-/** A job card's figures, before its points (2026-11-22, the user's pick of
- *  three mock-ups: what a reader takes in at a glance). */
-function Figures({ items }: { items: [string, string][] }) {
-  return (
-    <ul className="room-figures">
-      {items.map(([n, label]) => (
-        <li key={label}>
-          <strong>{n}</strong>
-          <span>{label}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /** A job card's link to the company (where "Next: …" was: the story goes
  *  on by itself). */
 function Visit({ href, name }: { href: string; name: string }) {
@@ -186,8 +171,9 @@ function Loader({
 }
 
 /** Caption windows over the 0..1 story progress: [fade in, fade out]. */
-/** Bridge's marketplace search over the valley (natural language). */
-const SEARCH = 'profitable businesses in Utah County under $1.5M';
+/** Bridge's marketplace search over the valley (2026-12-01: a plain search,
+ *  as on its site, not the natural-language one). */
+const SEARCH = 'businesses for sale in Utah County';
 const captions = [
   { id: 'intro', from: -1, to: 0.14 },
   { id: 'welcome', from: 0.72, to: 2 },
@@ -1217,7 +1203,7 @@ export default function RoomPortfolio() {
               <span className="room-search-go">Search →</span>
             </div>
             <div ref={searchCount} className="room-search-count">
-              9,500+ businesses for sale · 1,400+ industries
+              Showing listings across Utah County
             </div>
           </div>
           <div ref={year} className="room-year" aria-hidden="true">
@@ -1359,30 +1345,24 @@ export default function RoomPortfolio() {
               <b>Bridge</b> · May 2025 – Present
             </p>
             <h2>Full-stack engineer at Bridge.</h2>
-            <Figures
-              items={[
-                ['~70%', 'faster extraction'],
-                ['9,500+', 'listings'],
-                ['1,400+', 'industries'],
-              ]}
-            />
+            {/* Told in words, only what Bridge shows in public (2026-12-01,
+                the user's call, while working there): no internal figures,
+                no customers, nothing of how it works inside. */}
+            <p className="room-card-lead">
+              Building the tools small business owners use to value their
+              business and plan an exit, and the marketplace where buyers find
+              businesses for sale.
+            </p>
             <ul>
               <li>
-                Built the AI document extraction behind its business valuations:
-                tax returns and P&amp;Ls into structured financials, valuation
-                models and PDF reports. In-house, it cut extraction time by
-                about 70%.
+                Built the AI-assisted valuation that turns a business’s
+                financial documents into a valuation report.
               </li>
               <li>
-                Designed and built the marketplace: natural-language search, a
-                map view, filters and saved listings. 9,500+ listings across
-                1,400+ industries.
+                Designed and built the marketplace where buyers search, filter
+                and save business listings.
               </li>
-              <li>
-                Led the GCP infrastructure and security that passed a credit
-                union’s vendor risk review: US-only data, isolated extraction
-                workers, audited deletion, all in Terraform.
-              </li>
+              <li>Set up the cloud infrastructure and security behind both.</li>
             </ul>
             <Visit href="https://bridge.financial" name="Bridge" />
           </section>

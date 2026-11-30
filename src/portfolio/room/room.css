@@ -638,40 +638,6 @@
   background: #e7b36a;
   box-shadow: 0 0 0 3px rgba(231, 179, 106, 0.18);
 }
-/* A job's three figures, in a row of cells. */
-.room-figures {
-  margin: 4px 0 14px;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 14px;
-  overflow: hidden;
-}
-.room-figures li {
-  padding: 11px 12px 10px;
-  background: rgba(255, 255, 255, 0.04);
-}
-.room-figures li + li {
-  border-left: 1px solid rgba(255, 255, 255, 0.1);
-}
-.room-figures strong {
-  display: block;
-  font-size: clamp(19px, 1.7vw, 24px);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: #f0c98e;
-}
-.room-figures span {
-  display: block;
-  margin-top: 3px;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
 /* A card's quiet last line (the ending's thanks). */
 .room-school p.room-card-note {
   margin: 10px 0 0;
@@ -989,11 +955,9 @@
   }
 }
 
-/* A phone: a job card keeps its figures (Neighbor's, told in words, its
-   line on the role), not its points: all of them ran up under the chapter
-   rail. */
+/* A narrow screen: a job card keeps its line on the role, not its points:
+   all of them ran up under the chapter rail. */
 @media (max-width: 560px) {
-  .room-neighbor .room-figures + ul,
   .room-neighbor .room-card-lead + ul {
     display: none;
   }
