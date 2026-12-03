@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { button, folder, Leva, monitor, useControls } from 'leva';
+import { Atmosphere } from './atmosphere/Atmosphere';
+import { ATMOSPHERE_DEFAULTS } from './atmosphere/skyState';
 import { Greybox } from './Greybox';
 import { Rig, type CameraMode } from './Rig';
 import { DevOverlays } from './dev/DevOverlays';
@@ -11,8 +13,6 @@ import { SEATS, type Placed } from './layout';
 // stage: the camp laid out as boxes, with the developer panel for checking
 // positions, sizes and what each seat sees. The earlier meadow and prototypes
 // live under /legacy.
-const DUSK = '#1c2a3a';
-const DAY = '#aebfd0';
 const NO_SEAT = '(없음)';
 const SEAT_OPTIONS = [NO_SEAT, ...SEATS.map((v) => v.seat.label)];
 const seatByLabel = (label: string) =>
@@ -27,6 +27,14 @@ const START_MODE: CameraMode = START_SEAT
   : QUERY.get('cam') === 'top' || QUERY.get('cam') === 'fly'
     ? (QUERY.get('cam') as CameraMode)
     : 'walk';
+
+// ?phase=0..1 opens at that time of evening, ?clouds=0..1 with that much cloud.
+const unit = (key: string, fallback: number) =>
+  QUERY.has(key)
+    ? Math.min(1, Math.max(0, Number(QUERY.get(key)) || 0))
+    : fallback;
+const START_PHASE = unit('phase', ATMOSPHERE_DEFAULTS.phase);
+const START_CLOUDS = unit('clouds', ATMOSPHERE_DEFAULTS.clouds);
 
 const copy = (text: string) => void navigator.clipboard?.writeText(text);
 
@@ -108,8 +116,38 @@ export default function RainWorld() {
     seats: { label: '자리와 시점', value: true },
     labels: { label: '이름과 치수', value: true },
     wireframe: { label: '지형 와이어프레임', value: false },
-    daylight: { label: '밝게 보기', value: true },
-    fog: { label: '안개', value: false },
+    workLight: { label: '작업용 조명', value: false },
+  });
+
+  const air = useControls('분위기', {
+    phase: {
+      label: '시간 (노을→밤)',
+      value: START_PHASE,
+      min: 0,
+      max: 1,
+      step: 0.01,
+    },
+    clouds: {
+      label: '구름',
+      value: START_CLOUDS,
+      min: 0,
+      max: 1,
+      step: 0.01,
+    },
+    haze: {
+      label: '안개',
+      value: ATMOSPHERE_DEFAULTS.haze,
+      min: 0,
+      max: 0.03,
+      step: 0.001,
+    },
+    twinkle: {
+      label: '별 깜빡임',
+      value: ATMOSPHERE_DEFAULTS.twinkle,
+      min: 0,
+      max: 2,
+      step: 0.05,
+    },
   });
 
   useControls('좌표', {
@@ -159,20 +197,17 @@ export default function RainWorld() {
 
   const chosen = view.mode as CameraMode;
   const mode: CameraMode = chosen === 'seat' && !picked ? 'walk' : chosen;
-  const sky = DEV_TOOLS && show.daylight ? DAY : DUSK;
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: sky }}>
+    <div style={{ position: 'fixed', inset: 0, background: '#0b1420' }}>
       <Leva hidden={!DEV_TOOLS} titleBar={{ title: '개발자 도구' }} />
-      <Canvas camera={{ fov: view.fov, near: 0.1, far: 900 }}>
-        <color attach="background" args={[sky]} />
-        {show.fog && <fog attach="fog" args={[sky, 30, 260]} />}
-        <hemisphereLight
-          args={['#dfe9f5', '#3a4a40', sky === DAY ? 1.6 : 0.9]}
-        />
-        <directionalLight
-          position={[-120, 160, 60]}
-          intensity={sky === DAY ? 1.2 : 0.3}
+      <Canvas camera={{ fov: view.fov, near: 0.1, far: 4000 }}>
+        <Atmosphere
+          phase={air.phase}
+          clouds={air.clouds}
+          haze={air.haze}
+          twinkle={air.twinkle}
+          workLight={DEV_TOOLS && show.workLight}
         />
         <Greybox
           wireframe={DEV_TOOLS && show.wireframe}
@@ -181,6 +216,7 @@ export default function RainWorld() {
         <Rig
           mode={mode}
           seatId={picked?.seat.id ?? ''}
+          fov={view.fov}
           onNear={setNear}
           onEnter={setAsking}
           onLeave={leave}

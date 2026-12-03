@@ -25,6 +25,8 @@ const onDock = (x: number, z: number) =>
 interface Props {
   mode: CameraMode;
   seatId: string;
+  /** Vertical field of view, degrees. */
+  fov: number;
   /** The place within reach while walking. */
   onNear: (place: Placed | null) => void;
   /** E was pressed beside a place. */
@@ -37,7 +39,7 @@ interface Props {
  * the map from above, and a seat's own eye point (the viewpoint principle in
  * docs/rain-world.md: the real place, eye height and posture).
  */
-export function Rig({ mode, seatId, onNear, onEnter, onLeave }: Props) {
+export function Rig({ mode, seatId, fov, onNear, onEnter, onLeave }: Props) {
   const { camera, gl } = useThree();
   const body = useRef<Group>(null);
   const s = useRef({
@@ -133,6 +135,10 @@ export function Rig({ mode, seatId, onNear, onEnter, onLeave }: Props) {
     const cos = Math.cos(st.yaw);
     const p = devState.player;
     cam.rotation.order = 'YXZ';
+    if ('fov' in cam && cam.fov !== fov) {
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
 
     if (mode === 'walk') {
       if (fwd || side) {

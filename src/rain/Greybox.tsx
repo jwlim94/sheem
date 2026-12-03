@@ -172,11 +172,6 @@ export function Greybox({
           <meshStandardMaterial color="#d6b77c" />
         </mesh>
       ))}
-      {/* The sea, out to the horizon. */}
-      <mesh rotation-x={-Math.PI / 2}>
-        <circleGeometry args={[700, 64]} />
-        <meshStandardMaterial color="#5f86b8" transparent opacity={0.85} />
-      </mesh>
       <mesh
         position={[PLAZA.x, groundHeight(PLAZA.x, PLAZA.z) + 0.08, PLAZA.z]}
         rotation-x={-Math.PI / 2}
