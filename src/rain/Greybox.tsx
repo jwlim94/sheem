@@ -1,7 +1,9 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   BufferGeometry,
   Float32BufferAttribute,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
   InstancedMesh,
   Object3D,
   PlaneGeometry,
@@ -20,6 +22,7 @@ import {
   type Placed,
 } from './layout';
 import { devState } from './dev/devState';
+import { createLawn, PILE_LAYERS, turfShown } from './ground/turf';
 
 // Step 2 of the production order (docs/rain-world.md): the whole camp as
 // boxes and planes at their real sizes, before any model is generated.
@@ -66,7 +69,7 @@ function ribbonGeometry(
     for (const s of [1, -1]) {
       const px = x + nx * s;
       const pz = z + nz * s;
-      pos.push(px, groundHeight(px, pz) + 0.06, pz);
+      pos.push(px, groundHeight(px, pz) + 0.025, pz);
     }
   }
   const segs = closed ? n : n - 1;
@@ -130,13 +133,40 @@ function Trees() {
 
 export function Greybox({
   wireframe,
+  turf,
   onPick,
 }: {
   wireframe: boolean;
+  /** Draw the lawn on the ground, or leave it the plain greybox colour. */
+  turf: boolean;
   /** A place that can be entered was clicked. */
   onPick: (place: Placed) => void;
 }) {
   const terrain = useMemo(() => terrainGeometry(), []);
+  const lawn = useMemo(() => createLawn('#4c6a4f'), []);
+  // The lawn's pile: the terrain again, once per layer, top layer first so
+  // that the layers under it are mostly skipped.
+  const pile = useMemo(() => {
+    const g = new InstancedBufferGeometry();
+    g.index = terrain.index;
+    g.setAttribute('position', terrain.getAttribute('position'));
+    g.setAttribute('normal', terrain.getAttribute('normal'));
+    g.setAttribute(
+      'aLayer',
+      new InstancedBufferAttribute(
+        Float32Array.from(
+          { length: PILE_LAYERS },
+          (_, i) => (PILE_LAYERS - i) / PILE_LAYERS
+        ),
+        1
+      )
+    );
+    g.instanceCount = PILE_LAYERS;
+    return g;
+  }, [terrain]);
+  useEffect(() => {
+    turfShown.value = turf ? 1 : 0;
+  }, [turf]);
   const paths = useMemo(() => {
     const ring: [number, number][] = [];
     for (let i = 0; i < 90; i++) {
@@ -152,8 +182,12 @@ export function Greybox({
     () => () => {
       terrain.dispose();
       paths.forEach((g) => g.dispose());
+      pile.dispose();
+      lawn.ground.dispose();
+      lawn.pile.dispose();
+      lawn.cover.dispose();
     },
-    [terrain, paths]
+    [terrain, paths, pile, lawn]
   );
 
   const point = (e: ThreeEvent<PointerEvent>) => devState.pointer.copy(e.point);
@@ -161,19 +195,22 @@ export function Greybox({
   return (
     <group>
       <mesh geometry={terrain} onPointerMove={point}>
-        <meshStandardMaterial
-          color="#4c6a4f"
-          flatShading
+        <primitive
+          object={lawn.ground}
+          attach="material"
           wireframe={wireframe}
         />
       </mesh>
+      {turf && !wireframe && (
+        <mesh geometry={pile} material={lawn.pile} frustumCulled={false} />
+      )}
       {paths.map((g, i) => (
         <mesh key={i} geometry={g}>
           <meshStandardMaterial color="#d6b77c" />
         </mesh>
       ))}
       <mesh
-        position={[PLAZA.x, groundHeight(PLAZA.x, PLAZA.z) + 0.08, PLAZA.z]}
+        position={[PLAZA.x, groundHeight(PLAZA.x, PLAZA.z) + 0.045, PLAZA.z]}
         rotation-x={-Math.PI / 2}
       >
         <circleGeometry args={[PLAZA.radius, 32]} />

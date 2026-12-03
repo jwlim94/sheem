@@ -53,6 +53,7 @@ export function Sea() {
       fragmentShader: /* glsl */ `
         ${SKY_GLSL}
         uniform sampler2D uDepth;
+        uniform float uRain;
         varying vec3 vWorld;
 
         // Slope of the swell: a few sine waves crossing each other.
@@ -65,6 +66,30 @@ export function Sea() {
           d = normalize(vec2(1.0, 1.0));  g += d * 0.02 * 1.7 * cos(1.7 * dot(d, p) + 1.9 * t);
           d = normalize(vec2(-1.0, 0.4)); g += d * 0.012 * 3.1 * cos(3.1 * dot(d, p) + 2.6 * t);
           return g;
+        }
+
+        // Rings where raindrops land: each cell of a grid has a drop now and
+        // then, at a new spot each time, and its ring spreads and fades.
+        // xy: the slope the ring adds to the water, z: how bright its crest is.
+        vec3 rings(vec2 p, float cell, float seed) {
+          vec2 q = p / cell;
+          vec2 id = floor(q);
+          vec2 f = fract(q);
+          float h = hash12(id + seed);
+          float turn = uClock / (0.8 + 0.7 * h) + h * 10.0;
+          float round = floor(turn);
+          float age = fract(turn);
+          // Heavier rain: more of the cells have a drop this time round.
+          float falls = step(hash12(id + round * 0.91 + seed + 11.0), uRain * 1.3);
+          vec2 centre = 0.3 + 0.4 * vec2(
+            hash12(id + round * 1.7 + seed + 3.0),
+            hash12(id + round * 2.3 + seed + 7.0)
+          );
+          vec2 off = f - centre;
+          float d = length(off);
+          float x = (d - age * 0.28) / 0.04;
+          float crest = exp(-x * x) * (1.0 - age) * (1.0 - age) * falls;
+          return vec3(off / (d + 1e-4) * -2.0 * x * crest, crest);
         }
 
         void main() {
@@ -82,6 +107,9 @@ export function Sea() {
             vnoise(p * 2.2 + vec2(0.0, e) + uClock * vec2(0.25, 0.18)) - n0
           ) / e * 0.035;
           g *= 1.0 / (1.0 + dist * 0.015) + 0.12;
+          // Rain on the water, close enough to make out.
+          vec3 drops = (rings(p, 0.9, 0.0) + rings(p + 4.7, 1.4, 31.0)) * smoothstep(55.0, 12.0, dist);
+          g += drops.xy * 0.22;
           vec3 normal = normalize(vec3(-g.x, 1.0, -g.y));
 
           float depth = texture2D(uDepth, p / ${DEPTH_SPAN.toFixed(1)} + 0.5).r * ${DEPTH_MAX.toFixed(1)};
@@ -100,6 +128,8 @@ export function Sea() {
           // Glitter under the low sun.
           float sunUp = smoothstep(-0.2, 0.02, uSunDir.y);
           col += vec3(1.0, 0.55, 0.25) * pow(max(dot(refl, normalize(uSunDir + vec3(0.0, 0.06, 0.0))), 0.0), 260.0) * 1.4 * sunUp;
+
+          col += sky * drops.z * 0.35 + vec3(0.5, 0.62, 0.85) * drops.z * 0.03;
 
           // Foam where the water meets the beach.
           float lap = sin(uClock * 0.7 + vnoise(p * 0.35) * 6.0) * 0.5 + 0.5;

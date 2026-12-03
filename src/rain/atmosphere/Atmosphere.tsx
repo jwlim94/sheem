@@ -1,5 +1,11 @@
 import { useEffect, useMemo } from 'react';
-import { lighting, setAtmosphere, setSkyDetail, skyUniforms } from './skyState';
+import {
+  lighting,
+  setAtmosphere,
+  setSkyDetail,
+  skyUniforms,
+  weather,
+} from './skyState';
 import { Sea } from './Sea';
 import { Sky } from './Sky';
 
@@ -16,6 +22,8 @@ interface Props {
   galaxy: number;
   /** High streaks of cloud, 0 to 1. */
   wisps: number;
+  /** Rain, 0 = dry to 1 = a downpour. It closes the clouds in as it grows. */
+  rain: number;
   /** Flat extra light for layout work, so boxes read clearly at night. */
   workLight: boolean;
 }
@@ -28,9 +36,14 @@ export function Atmosphere({
   twinkle,
   galaxy,
   wisps,
+  rain,
   workLight,
 }: Props) {
-  useEffect(() => setAtmosphere(phase, clouds), [phase, clouds]);
+  const sky = weather(clouds, haze, rain);
+  useEffect(() => setAtmosphere(phase, sky.clouds), [phase, sky.clouds]);
+  useEffect(() => {
+    skyUniforms.uRain.value = rain;
+  }, [rain]);
   useEffect(
     () => setSkyDetail(twinkle, galaxy, wisps),
     [twinkle, galaxy, wisps]
@@ -42,7 +55,7 @@ export function Atmosphere({
     <>
       <Sky />
       <Sea />
-      {haze > 0 && <fogExp2 attach="fog" args={[l.horizon, haze]} />}
+      {sky.haze > 0 && <fogExp2 attach="fog" args={[l.horizon, sky.haze]} />}
       <hemisphereLight args={[l.sky, l.ground, l.ambient]} />
       <directionalLight
         position={[sun.x * 100, Math.max(sun.y, 0.08) * 100, sun.z * 100]}

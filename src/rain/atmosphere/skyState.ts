@@ -16,7 +16,25 @@ export const ATMOSPHERE_DEFAULTS = {
   galaxy: 1,
   /** High streaks of cloud, 0 to 1. */
   wisps: 0.5,
+  /** Rain, 0 = dry to 1 = a downpour. */
+  rain: 0.45,
+  /** How hard the wind pushes the rain sideways, 0 to 1. */
+  wind: 0.25,
 };
+
+/**
+ * What the rain does to the rest of the sky. Light rain leaves it as it is,
+ * moon and stars showing; from moderate rain up the clouds close in and the
+ * air thickens.
+ */
+export function weather(clouds: number, haze: number, rain: number) {
+  const t = Math.min(1, Math.max(0, (rain - 0.4) / 0.6));
+  const closing = t * t * (3 - 2 * t);
+  return {
+    clouds: clouds + Math.max(0, 0.95 - clouds) * closing,
+    haze: haze * (1 + rain),
+  };
+}
 
 const RAD = Math.PI / 180;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -29,6 +47,7 @@ export const skyUniforms = {
   uTwinkle: { value: ATMOSPHERE_DEFAULTS.twinkle },
   uGalaxy: { value: ATMOSPHERE_DEFAULTS.galaxy },
   uWisps: { value: ATMOSPHERE_DEFAULTS.wisps },
+  uRain: { value: ATMOSPHERE_DEFAULTS.rain },
   uSunDir: { value: new Vector3() },
   uMoonDir: { value: new Vector3() },
 };

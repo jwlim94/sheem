@@ -4,6 +4,7 @@ import { button, folder, Leva, monitor, useControls } from 'leva';
 import { Atmosphere } from './atmosphere/Atmosphere';
 import { ATMOSPHERE_DEFAULTS } from './atmosphere/skyState';
 import { Greybox } from './Greybox';
+import { Rain } from './weather/Rain';
 import { Rig, type CameraMode } from './Rig';
 import { DevOverlays } from './dev/DevOverlays';
 import { DEV_TOOLS, devState, fmt } from './dev/devState';
@@ -28,7 +29,8 @@ const START_MODE: CameraMode = START_SEAT
     ? (QUERY.get('cam') as CameraMode)
     : 'walk';
 
-// ?phase=0..1 opens at that time of evening, ?clouds=0..1 with that much cloud.
+// ?phase=0..1 opens at that time of evening, ?clouds=0..1 with that much
+// cloud, ?rain=0..1 with that much rain.
 const unit = (key: string, fallback: number) =>
   QUERY.has(key)
     ? Math.min(1, Math.max(0, Number(QUERY.get(key)) || 0))
@@ -115,6 +117,7 @@ export default function RainWorld() {
     zones: { label: '구역 경계', value: true },
     seats: { label: '자리와 시점', value: true },
     labels: { label: '이름과 치수', value: true },
+    grass: { label: '잔디', value: true },
     wireframe: { label: '지형 와이어프레임', value: false },
     workLight: { label: '작업용 조명', value: false },
   });
@@ -158,6 +161,23 @@ export default function RainWorld() {
     wisps: {
       label: '높은 구름',
       value: unit('wisps', ATMOSPHERE_DEFAULTS.wisps),
+      min: 0,
+      max: 1,
+      step: 0.01,
+    },
+  });
+
+  const rain = useControls('비', {
+    amount: {
+      label: '세기',
+      value: unit('rain', ATMOSPHERE_DEFAULTS.rain),
+      min: 0,
+      max: 1,
+      step: 0.01,
+    },
+    wind: {
+      label: '바람',
+      value: ATMOSPHERE_DEFAULTS.wind,
       min: 0,
       max: 1,
       step: 0.01,
@@ -223,10 +243,13 @@ export default function RainWorld() {
           twinkle={air.twinkle}
           galaxy={air.galaxy}
           wisps={air.wisps}
+          rain={rain.amount}
           workLight={DEV_TOOLS && show.workLight}
         />
+        <Rain amount={rain.amount} wind={rain.wind} />
         <Greybox
           wireframe={DEV_TOOLS && show.wireframe}
+          turf={show.grass}
           onPick={(place) => mode !== 'seat' && setAsking(place)}
         />
         <Rig
