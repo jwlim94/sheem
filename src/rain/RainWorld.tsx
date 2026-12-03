@@ -1,22 +1,228 @@
+import { useCallback, useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
+import { button, folder, Leva, monitor, useControls } from 'leva';
+import { Greybox } from './Greybox';
+import { Rig, type CameraMode } from './Rig';
+import { DevOverlays } from './dev/DevOverlays';
+import { DEV_TOOLS, devState, fmt } from './dev/devState';
+import { SEATS, type Placed } from './layout';
 
-// The rain world that owns "/" (docs/rain-world.md). For now it is only the
-// dusk backdrop the zones will be built into; the earlier meadow and
-// prototypes live under /legacy.
+// The rain world that owns "/" (docs/rain-world.md). This is the greybox
+// stage: the camp laid out as boxes, with the developer panel for checking
+// positions, sizes and what each seat sees. The earlier meadow and prototypes
+// live under /legacy.
 const DUSK = '#1c2a3a';
+const DAY = '#aebfd0';
+const NO_SEAT = '(없음)';
+const SEAT_OPTIONS = [NO_SEAT, ...SEATS.map((v) => v.seat.label)];
+const seatByLabel = (label: string) =>
+  SEATS.find((v) => v.seat.label === label);
+
+// ?cam=top|fly and ?seat=<seat id> open the page straight in that view, so a
+// view can be linked to or screenshotted.
+const QUERY = new URLSearchParams(location.search);
+const START_SEAT = SEATS.find((v) => v.seat.id === QUERY.get('seat'));
+const START_MODE: CameraMode = START_SEAT
+  ? 'seat'
+  : QUERY.get('cam') === 'top' || QUERY.get('cam') === 'fly'
+    ? (QUERY.get('cam') as CameraMode)
+    : 'walk';
+
+const copy = (text: string) => void navigator.clipboard?.writeText(text);
+
+const hint: React.CSSProperties = {
+  position: 'absolute',
+  left: '50%',
+  bottom: 24,
+  transform: 'translateX(-50%)',
+  font: '13px/1.5 system-ui, sans-serif',
+  color: '#fff',
+  background: 'rgba(10,16,24,0.6)',
+  padding: '6px 12px',
+  borderRadius: 6,
+  pointerEvents: 'none',
+  textAlign: 'center',
+  whiteSpace: 'nowrap',
+};
+
+const card: React.CSSProperties = {
+  position: 'absolute',
+  left: '50%',
+  top: '50%',
+  transform: 'translate(-50%, -50%)',
+  display: 'grid',
+  gap: 8,
+  minWidth: 220,
+  padding: 16,
+  borderRadius: 12,
+  font: '14px/1.5 system-ui, sans-serif',
+  color: '#fff',
+  background: 'rgba(14,22,32,0.88)',
+  textAlign: 'center',
+};
+const choice: React.CSSProperties = {
+  font: 'inherit',
+  color: '#fff',
+  background: '#3b6ea8',
+  border: 0,
+  borderRadius: 8,
+  padding: '8px 12px',
+  cursor: 'pointer',
+};
+
+const HELP: Record<CameraMode, string> = {
+  walk: 'WASD 이동 · Shift 빠르게 · 드래그로 둘러보기',
+  fly: 'WASD 이동 · Q/E 아래/위 · Shift 빠르게 · 드래그로 방향',
+  top: 'WASD 이동 · 휠로 높이',
+  seat: '드래그로 둘러보기 · E 나가기',
+};
 
 export default function RainWorld() {
+  const [near, setNear] = useState<Placed | null>(null);
+  // The place whose "alone or together" choice is open.
+  const [asking, setAsking] = useState<Placed | null>(null);
+
+  const [view, setView] = useControls('카메라', () => ({
+    mode: {
+      label: '모드',
+      value: START_MODE,
+      options: {
+        걷기: 'walk',
+        '자유 비행': 'fly',
+        '위에서 보기': 'top',
+        '자리 시점': 'seat',
+      },
+    },
+    seat: {
+      label: '자리',
+      value: START_SEAT?.seat.label ?? NO_SEAT,
+      options: SEAT_OPTIONS,
+    },
+    fov: { label: '화각', value: 55, min: 30, max: 90, step: 1 },
+  }));
+
+  const show = useControls('표시', {
+    grid: { label: '격자 (5 m)', value: true },
+    axes: { label: '축 (X 동, Z 남)', value: true },
+    zones: { label: '구역 경계', value: true },
+    seats: { label: '자리와 시점', value: true },
+    labels: { label: '이름과 치수', value: true },
+    wireframe: { label: '지형 와이어프레임', value: false },
+    daylight: { label: '밝게 보기', value: true },
+    fog: { label: '안개', value: false },
+  });
+
+  useControls('좌표', {
+    player: monitor(() => fmt(devState.player), { interval: 100 }),
+    pointer: monitor(() => fmt(devState.pointer), { interval: 100 }),
+    '캐릭터 좌표 복사': button(() => copy(fmt(devState.player))),
+    '가리킨 좌표 복사 (C)': button(() => copy(fmt(devState.pointer))),
+    성능: folder(
+      {
+        drawCalls: monitor(() => devState.calls, { interval: 250 }),
+        triangles: monitor(() => devState.triangles, { interval: 250 }),
+      },
+      { collapsed: true }
+    ),
+  });
+
+  // Picking a seat in the panel goes to it; leaving seat mode clears the pick.
+  const picked = seatByLabel(view.seat);
+  useEffect(() => {
+    if (picked) setView({ mode: 'seat' });
+  }, [picked, setView]);
+  useEffect(() => {
+    if (view.mode !== 'seat') setView({ seat: NO_SEAT });
+  }, [view.mode, setView]);
+
+  useEffect(() => {
+    if (!DEV_TOOLS) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.code === 'KeyC' && !e.metaKey && !e.ctrlKey)
+        copy(fmt(devState.pointer));
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
+
+  const enterAlone = useCallback(
+    (place: Placed) => {
+      setAsking(null);
+      setView({ seat: place.seats[0].label, mode: 'seat' });
+    },
+    [setView]
+  );
+  const leave = useCallback(
+    () => setView({ mode: 'walk', seat: NO_SEAT }),
+    [setView]
+  );
+
+  const chosen = view.mode as CameraMode;
+  const mode: CameraMode = chosen === 'seat' && !picked ? 'walk' : chosen;
+  const sky = DEV_TOOLS && show.daylight ? DAY : DUSK;
+
   return (
-    <div style={{ position: 'fixed', inset: 0, background: DUSK }}>
-      <Canvas camera={{ position: [0, 3, 10], fov: 50 }}>
-        <color attach="background" args={[DUSK]} />
-        <fog attach="fog" args={[DUSK, 12, 60]} />
-        <hemisphereLight args={['#6f8fb0', '#1a2420', 1.2]} />
-        <mesh rotation-x={-Math.PI / 2}>
-          <planeGeometry args={[300, 300]} />
-          <meshStandardMaterial color="#2c4436" />
-        </mesh>
+    <div style={{ position: 'fixed', inset: 0, background: sky }}>
+      <Leva hidden={!DEV_TOOLS} titleBar={{ title: '개발자 도구' }} />
+      <Canvas camera={{ fov: view.fov, near: 0.1, far: 900 }}>
+        <color attach="background" args={[sky]} />
+        {show.fog && <fog attach="fog" args={[sky, 30, 260]} />}
+        <hemisphereLight
+          args={['#dfe9f5', '#3a4a40', sky === DAY ? 1.6 : 0.9]}
+        />
+        <directionalLight
+          position={[-120, 160, 60]}
+          intensity={sky === DAY ? 1.2 : 0.3}
+        />
+        <Greybox
+          wireframe={DEV_TOOLS && show.wireframe}
+          onPick={(place) => mode !== 'seat' && setAsking(place)}
+        />
+        <Rig
+          mode={mode}
+          seatId={picked?.seat.id ?? ''}
+          onNear={setNear}
+          onEnter={setAsking}
+          onLeave={leave}
+        />
+        {DEV_TOOLS && <DevOverlays {...show} />}
       </Canvas>
+      <div style={hint}>
+        {mode === 'walk' && near && (
+          <b>
+            E 들어가기: {near.label}
+            <br />
+          </b>
+        )}
+        {mode === 'seat' && picked && (
+          <b>
+            {picked.seat.label}
+            <br />
+          </b>
+        )}
+        {HELP[mode]}
+      </div>
+      {asking && mode !== 'seat' && (
+        <div style={card} role="dialog" aria-label={asking.label}>
+          <b>{asking.label}</b>
+          <button style={choice} onClick={() => enterAlone(asking)}>
+            혼자 보기
+          </button>
+          {/* Shared rooms need the multiplayer service, which does not exist yet. */}
+          <button
+            style={{ ...choice, opacity: 0.45, cursor: 'default' }}
+            disabled
+          >
+            같이 보기 (멀티플레이 연결 후)
+          </button>
+          <button
+            style={{ ...choice, background: 'transparent' }}
+            onClick={() => setAsking(null)}
+          >
+            닫기
+          </button>
+        </div>
+      )}
     </div>
   );
 }
