@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { lighting, setAtmosphere, skyUniforms } from './skyState';
+import { lighting, setAtmosphere, setSkyDetail, skyUniforms } from './skyState';
 import { Sea } from './Sea';
 import { Sky } from './Sky';
 
@@ -12,15 +12,28 @@ interface Props {
   haze: number;
   /** Star flicker; 1 is the tuned amount. */
   twinkle: number;
+  /** Strength of the Milky Way. */
+  galaxy: number;
+  /** High streaks of cloud, 0 to 1. */
+  wisps: number;
   /** Flat extra light for layout work, so boxes read clearly at night. */
   workLight: boolean;
 }
 
 /** Sky, sea and the lights that follow them. */
-export function Atmosphere({ phase, clouds, haze, twinkle, workLight }: Props) {
+export function Atmosphere({
+  phase,
+  clouds,
+  haze,
+  twinkle,
+  galaxy,
+  wisps,
+  workLight,
+}: Props) {
+  useEffect(() => setAtmosphere(phase, clouds), [phase, clouds]);
   useEffect(
-    () => setAtmosphere(phase, clouds, twinkle),
-    [phase, clouds, twinkle]
+    () => setSkyDetail(twinkle, galaxy, wisps),
+    [twinkle, galaxy, wisps]
   );
   const l = useMemo(() => lighting(phase), [phase]);
   const sun = skyUniforms.uSunDir.value;

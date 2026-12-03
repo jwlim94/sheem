@@ -148,6 +148,20 @@ export default function RainWorld() {
       max: 2,
       step: 0.05,
     },
+    galaxy: {
+      label: '은하수',
+      value: ATMOSPHERE_DEFAULTS.galaxy,
+      min: 0,
+      max: 3,
+      step: 0.05,
+    },
+    wisps: {
+      label: '높은 구름',
+      value: unit('wisps', ATMOSPHERE_DEFAULTS.wisps),
+      min: 0,
+      max: 1,
+      step: 0.01,
+    },
   });
 
   useControls('좌표', {
@@ -207,6 +221,8 @@ export default function RainWorld() {
           clouds={air.clouds}
           haze={air.haze}
           twinkle={air.twinkle}
+          galaxy={air.galaxy}
+          wisps={air.wisps}
           workLight={DEV_TOOLS && show.workLight}
         />
         <Greybox

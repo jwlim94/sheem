@@ -8,10 +8,14 @@ import { Color, Vector3 } from 'three';
 
 export const ATMOSPHERE_DEFAULTS = {
   phase: 0.85,
-  clouds: 0.65,
+  clouds: 0.5,
   haze: 0.015,
   /** How much the stars flicker; 1 is the tuned amount, 0 is steady. */
   twinkle: 1,
+  /** Strength of the Milky Way; 0 removes it. */
+  galaxy: 1,
+  /** High streaks of cloud, 0 to 1. */
+  wisps: 0.5,
 };
 
 const RAD = Math.PI / 180;
@@ -23,12 +27,20 @@ export const skyUniforms = {
   uClouds: { value: ATMOSPHERE_DEFAULTS.clouds },
   uClock: { value: 0 },
   uTwinkle: { value: ATMOSPHERE_DEFAULTS.twinkle },
+  uGalaxy: { value: ATMOSPHERE_DEFAULTS.galaxy },
+  uWisps: { value: ATMOSPHERE_DEFAULTS.wisps },
   uSunDir: { value: new Vector3() },
   uMoonDir: { value: new Vector3() },
 };
 
-export function setAtmosphere(phase: number, clouds: number, twinkle = 1) {
+/** The sky's details that only the dome draws. */
+export function setSkyDetail(twinkle: number, galaxy: number, wisps: number) {
   skyUniforms.uTwinkle.value = twinkle;
+  skyUniforms.uGalaxy.value = galaxy;
+  skyUniforms.uWisps.value = wisps;
+}
+
+export function setAtmosphere(phase: number, clouds: number) {
   skyUniforms.uPhase.value = phase;
   skyUniforms.uClouds.value = clouds;
   const sun = mix(3, -13, phase) * RAD;
@@ -44,7 +56,7 @@ setAtmosphere(ATMOSPHERE_DEFAULTS.phase, ATMOSPHERE_DEFAULTS.clouds);
 
 // The same colours the shader uses, for the lights and the fog.
 const ZENITH = [new Color(0.13, 0.22, 0.42), new Color(0.01, 0.017, 0.045)];
-const HORIZON = [new Color(0.4, 0.38, 0.48), new Color(0.03, 0.05, 0.095)];
+const HORIZON = [new Color(0.4, 0.38, 0.48), new Color(0.006, 0.024, 0.075)];
 
 export interface Lighting {
   horizon: Color;

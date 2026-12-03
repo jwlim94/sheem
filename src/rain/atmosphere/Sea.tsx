@@ -97,9 +97,7 @@ export function Sea() {
           float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(normal, -view), 0.0), 5.0);
           vec3 col = mix(body, sky, fresnel);
 
-          // Glitter under the moon and the low sun.
-          float moonVis = 0.25 + 0.75 * smoothstep(0.05, 0.7, uPhase);
-          col += vec3(1.0, 0.96, 0.86) * pow(max(dot(refl, uMoonDir), 0.0), 1400.0) * 1.1 * moonVis;
+          // Glitter under the low sun.
           float sunUp = smoothstep(-0.2, 0.02, uSunDir.y);
           col += vec3(1.0, 0.55, 0.25) * pow(max(dot(refl, normalize(uSunDir + vec3(0.0, 0.06, 0.0))), 0.0), 260.0) * 1.4 * sunUp;
 
@@ -111,6 +109,25 @@ export function Sea() {
           // Far away the sea becomes the horizon's own colour.
           vec3 away = normalize(vec3(view.x, 0.0, view.z));
           col = mix(col, skyColor(away, 0.0), smoothstep(350.0, 1350.0, dist));
+
+          // The moon's path: its light broken into glints by the waves, in a
+          // band from the horizon under the moon toward the viewer. Narrow far
+          // away, wider and more scattered close by.
+          vec2 moonWay = normalize(uMoonDir.xz);
+          float across = away.x * moonWay.y - away.z * moonWay.x;
+          float down = max(-view.y, 0.0);
+          float width = mix(0.035, 0.2, smoothstep(0.0, 0.4, down));
+          float path = exp(-across * across / (width * width)) * step(0.0, dot(away.xz, moonWay));
+          path *= smoothstep(0.0, 0.012, down) * exp(-down / 0.2);
+          // Glints ride the wave crests facing the moon; far away they are too
+          // small to tell apart and merge into a steady sheen.
+          float crest = dot(g, moonWay) * 9.0;
+          float glint = smoothstep(0.35, 0.9, vnoise(p * 1.6 + uClock * vec2(0.5, 0.35)) * 0.6 +
+            vnoise(p * 5.0 - uClock * vec2(0.6, 0.8)) * 0.4 + crest);
+          glint = mix(glint, 0.42, smoothstep(40.0, 320.0, dist));
+          float moonVis = 0.25 + 0.75 * smoothstep(0.05, 0.7, uPhase);
+          float moonClear = 1.0 - 0.75 * cloudCover(uMoonDir);
+          col += vec3(1.0, 0.96, 0.86) * path * glint * 0.48 * moonVis * moonClear;
 
           gl_FragColor = vec4(col, smoothstep(0.0, 0.16, depth));
           #include <tonemapping_fragment>
