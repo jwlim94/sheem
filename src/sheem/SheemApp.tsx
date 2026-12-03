@@ -173,7 +173,7 @@ export function SheemApp() {
       {!entered && <div className="cinematic-wash" aria-hidden="true" />}
       {!entered && (
         <header className="title-header">
-          <a className="brand" href="/" aria-label="Sheem home">
+          <a className="brand" href="/legacy" aria-label="Sheem home">
             <FlowerMark />
             <span>sheem</span>
           </a>

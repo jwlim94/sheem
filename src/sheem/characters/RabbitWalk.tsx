@@ -503,7 +503,7 @@ export function RabbitWalk({ onLeave }: { onLeave?: () => void } = {}) {
         </Canvas>
       </PreviewError>
       <header className="rabbit-heading">
-        <Link to="/" className="rabbit-brand">
+        <Link to="/legacy" className="rabbit-brand">
           sheem.
         </Link>
         <p>A little walk</p>
@@ -562,13 +562,13 @@ export function RabbitWalk({ onLeave }: { onLeave?: () => void } = {}) {
           {!wind && (
             <Link
               className="rabbit-walk-link"
-              to="/playground/rabbit/walk?terrain=wind"
+              to="/legacy/playground/rabbit/walk?terrain=wind"
             >
               Try the wind
             </Link>
           )}
           {wind ? (
-            <Link className="rabbit-walk-link" to="/playground/rabbit/walk">
+            <Link className="rabbit-walk-link" to="/legacy/playground/rabbit/walk">
               Back to meadow
             </Link>
           ) : (
@@ -591,7 +591,7 @@ export function RabbitWalk({ onLeave }: { onLeave?: () => void } = {}) {
           ) : (
             <Link
               className="rabbit-walk-link"
-              to={`/playground/rabbit${duck ? '?character=duck' : ''}`}
+              to={`/legacy/playground/rabbit${duck ? '?character=duck' : ''}`}
             >
               Character preview
             </Link>

@@ -1,8 +1,11 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { SheemApp } from './sheem/SheemApp';
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
 import './App.css';
 
+const RainWorld = lazy(() => import('./rain/RainWorld'));
+const SheemApp = lazy(() =>
+  import('./sheem/SheemApp').then((m) => ({ default: m.SheemApp }))
+);
 const Playground = lazy(() =>
   import('./playground/Playground').then((m) => ({ default: m.Playground }))
 );
@@ -72,7 +75,10 @@ function App() {
         }
       >
         <Routes>
-          <Route path="/" element={<SheemApp />} />
+          {/* "/" is the rain world; everything that was reachable from the old
+              "/" moved under /legacy on 2026-12-03 (docs/rain-world.md). */}
+          <Route path="/" element={<RainWorld />} />
+          <Route path="/legacy" element={<SheemApp />} />
           {/* The room story is the portfolio (2026-11-24, the user's call);
               the island prototype that had /portfolio moved to /7. */}
           <Route path="/portfolio" element={<RoomPortfolio />} />
@@ -83,13 +89,16 @@ function App() {
           <Route path="/portfolio/5" element={<StudentPreview />} />
           <Route path="/portfolio/3" element={<ExpeditionPortfolio />} />
           <Route path="/portfolio/2" element={<UniversePortfolio />} />
-          <Route path="/vanilla" element={<Vanilla />} />
-          <Route path="/playground/movement" element={<MovementPrototype />} />
-          <Route path="/playground" element={<Playground />} />
-          <Route path="/playground/lab" element={<Lab />} />
-          <Route path="/playground/character" element={<CharacterTest />} />
-          <Route path="/playground/rabbit/walk" element={<RabbitWalk />} />
-          <Route path="/playground/rabbit" element={<RabbitPreview />} />
+          <Route path="/legacy/vanilla" element={<Vanilla />} />
+          <Route path="/legacy/playground/movement" element={<MovementPrototype />} />
+          <Route path="/legacy/playground" element={<Playground />} />
+          <Route path="/legacy/playground/lab" element={<Lab />} />
+          <Route path="/legacy/playground/character" element={<CharacterTest />} />
+          <Route path="/legacy/playground/rabbit/walk" element={<RabbitWalk />} />
+          <Route path="/legacy/playground/rabbit" element={<RabbitPreview />} />
+          {/* vercel.json serves index.html for every path, so unknown ones
+              land here rather than on a blank page. */}
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
     </BrowserRouter>
