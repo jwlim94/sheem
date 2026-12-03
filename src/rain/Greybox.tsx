@@ -175,7 +175,7 @@ export function Greybox({
     }
     return [
       ribbonGeometry(ring, TRAIL.width, true),
-      ...PATHS.map((p) => ribbonGeometry(densify(p, 1), 1.6, false)),
+      ...PATHS.map((p) => ribbonGeometry(densify(p, 0.25), 1.6, false)),
     ];
   }, []);
   useLayoutEffect(

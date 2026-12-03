@@ -14,7 +14,7 @@ import {
 } from 'three';
 import { MAP_SIZE } from '../layout';
 import { skyUniforms } from '../atmosphere/skyState';
-import { STOP_MAX, stopHeightMap } from './cover';
+import { landingMap, STOP_MAX } from './cover';
 import { setWind, windUniform } from './wind';
 
 // The rain itself, in three parts. Far rain is a veil: fine, faint lines too
@@ -26,7 +26,7 @@ import { setWind, windUniform } from './wind';
 /** Streaks at full strength. Fewer are drawn for lighter rain. */
 const STREAKS = 40000;
 /** Splashes alive at any moment at full strength. */
-const SPLASHES = 2600;
+const SPLASHES = 3200;
 
 const MAP = MAP_SIZE.toFixed(1);
 const TOP = STOP_MAX.toFixed(1);
@@ -164,11 +164,18 @@ void main() {
 /** Radius of each shell of the veil, metres. */
 const SHELLS = [5, 8, 12, 17, 24];
 
+// Where a drop lands depends on what it lands on. On hard ground, boards and
+// roofs it bursts: a flash at the foot, a stub of a jet a few centimetres high and a few
+// droplets thrown outward. On the lawn the grass swallows it, leaving only a
+// faint puff now and then. On the sea it leaves a ring instead (Sea.tsx).
 const SPLASH_VERTEX = /* glsl */ `
 ${COMMON}
 uniform float uScale;
 attribute vec4 aSeed;
 varying float vAlpha;
+varying float vAge;
+varying float vSeed;
+varying float vLawn;
 // The patch of ground around the camera where splashes are drawn.
 const float AREA = 30.0;
 float hash12(vec2 p) {
@@ -179,21 +186,29 @@ float hash12(vec2 p) {
 
 void main() {
   // Each splash lives a third of a second or so, then happens somewhere else.
-  float life = 0.3 + 0.25 * aSeed.z;
+  float life = 0.28 + 0.2 * aSeed.z;
   float turn = uClock / life + aSeed.w * 7.0;
   float round = floor(turn);
-  float age = fract(turn);
+  vAge = fract(turn);
+  vSeed = hash12(aSeed.xy * 13.0 + round * 0.11);
   vec2 spot = vec2(hash12(aSeed.xy * 91.0 + round * 0.37), hash12(aSeed.yx * 57.0 + round * 0.73)) * AREA;
   vec2 xz = cameraPosition.xz + mod(spot - cameraPosition.xz, AREA) - AREA * 0.5;
-  float ground = stopAt(xz);
-  vec3 at = vec3(xz.x, ground + 0.03, xz.y);
+  vec4 land = texture2D(uStop, xz / ${MAP} + 0.5);
+  float ground = land.r * ${TOP};
+  vLawn = step(0.5, land.g);
+  float roof = step(0.5, land.b);
+
+  // The sprite stands on the surface: its foot is where the drop landed.
+  float size = mix(mix(0.2, 0.13, roof), 0.07, vLawn) * (0.75 + 0.5 * aSeed.z);
+  vec3 at = vec3(xz.x, ground + size * 0.5, xz.y);
   float dist = distance(cameraPosition, at);
 
-  vAlpha = pow(1.0 - age, 1.5) * smoothstep(22.0, 12.0, dist) * smoothstep(0.3, 1.2, dist);
-  gl_PointSize = max(1.5, (0.05 + 0.11 * age) * uScale / dist);
+  vAlpha = smoothstep(24.0, 13.0, dist) * smoothstep(0.3, 1.2, dist);
+  // Most drops on the lawn leave nothing to see.
+  vAlpha *= mix(1.0, 0.5 * step(0.6, vSeed), vLawn);
+  gl_PointSize = max(2.0, size * uScale / dist);
   gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
-  // The sea shows its rain as rings instead (Sea.tsx).
-  // And a splash on a roof is not seen from under it.
+  // Not on the sea, and a splash on a roof is not seen from under it.
   if (ground < 0.03 || cameraPosition.y < ground) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }
 `;
@@ -201,12 +216,43 @@ void main() {
 const SPLASH_FRAGMENT = /* glsl */ `
 ${COMMON}
 varying float vAlpha;
+varying float vAge;
+varying float vSeed;
+varying float vLawn;
+float hash11(float p) {
+  p = fract(p * 0.1031);
+  p *= p + 33.33;
+  return fract(p * (p + p));
+}
+
 void main() {
-  // A ring seen from the side: wide and flat.
-  vec2 p = (gl_PointCoord - 0.5) * vec2(2.0, 4.5);
-  float r = length(p);
-  float shape = smoothstep(1.0, 0.6, r) * (0.6 + 0.4 * smoothstep(0.2, 0.7, r));
-  gl_FragColor = vec4(rainTint() * shape * vAlpha * 0.4, 1.0);
+  // x: -1 to 1 across the sprite, y: 0 at its foot to 2 at its top, so that
+  // one unit is the same length both ways.
+  vec2 p = vec2(gl_PointCoord.x * 2.0 - 1.0, (1.0 - gl_PointCoord.y) * 2.0);
+  float a = vAge;
+  float shape;
+  if (vLawn > 0.5) {
+    vec2 q = p - vec2(0.0, 0.6);
+    shape = exp(-dot(q, q) / 0.2) * (1.0 - a) * 0.6;
+  } else {
+    // The flash where the drop hits, spreading flat.
+    float wide = 0.25 + 0.9 * a;
+    float flash = exp(-p.x * p.x / (wide * wide)) * exp(-p.y * p.y / 0.012) * (1.0 - a) * (1.0 - a);
+    // The jet: straight up, then falling back.
+    float top = 0.45 * sin(min(a * 1.7, 1.0) * 3.14159);
+    float jet = exp(-p.x * p.x / 0.008) * smoothstep(top + 0.06, top - 0.15, p.y) * (1.0 - a);
+    // Droplets thrown outward, each on its own arc.
+    float drops = 0.0;
+    for (int i = 0; i < 4; i++) {
+      float h = hash11(vSeed * 91.0 + float(i) * 7.3);
+      float k = hash11(vSeed * 37.0 + float(i) * 3.1);
+      vec2 at = vec2((h * 2.0 - 1.0) * 0.85 * a, 4.0 * (0.2 + 0.45 * k) * a * (1.0 - a));
+      vec2 d = p - at;
+      drops += exp(-dot(d, d) / 0.004);
+    }
+    shape = flash * 0.7 + jet * 0.55 + drops * (1.0 - a * a) * 0.55;
+  }
+  gl_FragColor = vec4(rainTint() * shape * vAlpha * 0.65, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -241,7 +287,7 @@ interface Props {
 
 export function Rain({ amount, wind }: Props) {
   const made = useMemo(() => {
-    const stop = stopHeightMap();
+    const stop = landingMap();
     const shared = {
       uClock: skyUniforms.uClock,
       uPhase: skyUniforms.uPhase,

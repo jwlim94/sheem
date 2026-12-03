@@ -36,7 +36,10 @@ function clearance(x: number, z: number) {
       const [bx, bz] = path[i + 1];
       const dx = bx - ax;
       const dz = bz - az;
-      const t = sat(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz));
+      // The path ends square, as its strip of ground does: past either end
+      // it clears nothing.
+      const t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz);
+      if (t < 0 || t > 1) continue;
       d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t) - 0.8);
     }
   }
