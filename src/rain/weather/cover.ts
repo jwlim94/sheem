@@ -40,12 +40,16 @@ export function landing(x: number, z: number) {
         ((p.size[0] / 2) * Math.cos(step / 2)) / Math.cos(turn - step / 2);
       out = Math.hypot(lx, lz) / edge;
     }
-    const under = p.sides
-      ? out <= 1
-      : Math.abs(lx) <= p.size[0] / 2 && Math.abs(lz) <= p.size[2] / 2;
+    if (p.dome) out = Math.hypot(lx, lz) / (p.size[0] / 2);
+    const under =
+      p.sides || p.dome
+        ? out <= 1
+        : Math.abs(lx) <= p.size[0] / 2 && Math.abs(lz) <= p.size[2] / 2;
     if (under) {
       // A canopy slopes down from its point to its edge.
-      const top = baseHeight(p) + p.size[1] * (1 - out);
+      // A canopy slopes straight down to its edge; a dome curves down.
+      const rise = p.dome ? Math.sqrt(1 - out * out) : 1 - out;
+      const top = baseHeight(p) + p.size[1] * rise;
       if (top >= height) {
         height = top;
         built = true;

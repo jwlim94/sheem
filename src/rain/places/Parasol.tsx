@@ -1,26 +1,20 @@
 import { useEffect, useMemo } from 'react';
 import {
-  BoxGeometry,
   BufferGeometry,
   CanvasTexture,
   CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
-  Matrix4,
   Vector3,
 } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { baseHeight, type Placed } from '../layout';
+import { bar, CLOTH, GLOW, haloTexture, merged, METAL } from './parts';
 
 // The big parasol over the plaza, built in code (docs/rain-assets.md): a
 // shallow canopy of flat panels pulled tight over thin metal ribs, a slim
 // pole and a low base. Strips of light run under the ribs and the struts,
 // with a small lamp where they meet. Its sizes come from the layout, so the
 // canopy is exactly where the rain stops.
-
-const CANVAS = '#e8e5de';
-const METAL = '#34373c';
-const GLOW = '#ffd9a3';
 
 /** How far the rim is cut in between two rib tips, as a part of the radius. */
 const SCALLOP = 0.05;
@@ -65,36 +59,6 @@ function canopyGeometry(sides: number, radius: number, height: number) {
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
-}
-
-const UP = new Vector3(0, 1, 0);
-
-/** A straight bar from a to b. */
-function bar(a: Vector3, b: Vector3, width: number, depth: number) {
-  const g = new BoxGeometry(width, depth, a.distanceTo(b));
-  const m = new Matrix4().lookAt(a, b, UP);
-  m.setPosition(a.clone().add(b).multiplyScalar(0.5));
-  return g.applyMatrix4(m);
-}
-
-function merged(parts: BufferGeometry[]) {
-  const g = mergeGeometries(parts);
-  parts.forEach((p) => p.dispose());
-  return g;
-}
-
-/** A soft round glow, for the lamp's halo. */
-function haloTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const ctx = c.getContext('2d')!;
-  const fill = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  fill.addColorStop(0, 'rgba(255,255,255,1)');
-  fill.addColorStop(0.25, 'rgba(255,255,255,0.35)');
-  fill.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = fill;
-  ctx.fillRect(0, 0, 64, 64);
-  return new CanvasTexture(c);
 }
 
 /**
@@ -216,7 +180,7 @@ export function Parasol({ place, light }: { place: Placed; light: number }) {
       <mesh geometry={parts.canopy}>
         {/* The cloth lets a little of the lamps' light through. */}
         <meshStandardMaterial
-          color={CANVAS}
+          color={CLOTH}
           roughness={0.95}
           side={DoubleSide}
           emissive={GLOW}

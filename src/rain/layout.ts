@@ -103,6 +103,8 @@ export interface Placed {
    * width from corner to corner, size[1] its rise.
    */
   sides?: number;
+  /** A dome standing on the ground: size[0] is its width, size[1] its height. */
+  dome?: boolean;
   seats: Seat[];
 }
 
@@ -141,15 +143,18 @@ export const PLACED: Placed[] = [
     id: 'tent',
     kind: 'tent',
     label: '텐트',
-    x: -14.5,
+    // A dome 6.5 m across, moved a little west so it clears the trail.
+    x: -15,
     z: 3,
     facing: 270,
-    size: [5, 3, 6],
+    size: [6.5, 3.25, 6.5],
+    dome: true,
+    // Three beds side by side, each leaned back on a big pillow: low enough
+    // to rest, upright enough to see the sea. The middle one comes first.
     seats: [
-      seat('tent-left', '텐트 왼쪽', [-1.2, 0.75, 0.3]),
-      seat('tent-right', '텐트 오른쪽', [1.2, 0.75, 0.3]),
-      seat('tent-back', '텐트 안쪽', [0, 0.75, 1.6]),
-      seat('tent-lie', '텐트 눕기', [0, 0.35, 1.2], 'lie', 0, 12, 60),
+      seat('tent-middle', '텐트 가운데', [0, 0.72, 0.9], 'lie', 0, 4, 80),
+      seat('tent-left', '텐트 왼쪽', [-1.35, 0.72, 0.9], 'lie', 0, 4, 80),
+      seat('tent-right', '텐트 오른쪽', [1.35, 0.72, 0.9], 'lie', 0, 4, 80),
     ],
   },
   {

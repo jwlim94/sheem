@@ -56,6 +56,10 @@ function clearance(x: number, z: number) {
     const a = (-p.facing * Math.PI) / 180;
     const dx = x - p.x;
     const dz = z - p.z;
+    if (p.dome) {
+      d = Math.min(d, Math.hypot(dx, dz) - p.size[0] / 2);
+      continue;
+    }
     const qx = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) - p.size[0] / 2;
     const qz = Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) - p.size[2] / 2;
     d = Math.min(

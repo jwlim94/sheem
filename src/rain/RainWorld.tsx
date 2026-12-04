@@ -186,8 +186,9 @@ export default function RainWorld() {
     },
   });
 
-  const parasol = useControls('파라솔', {
-    light: { label: '불빛', value: 1, min: 0, max: 1, step: 0.01 },
+  const lamps = useControls('불빛', {
+    parasol: { label: '파라솔', value: 1, min: 0, max: 1, step: 0.01 },
+    tent: { label: '텐트', value: 1, min: 0, max: 1, step: 0.01 },
   });
 
   useControls('좌표', {
@@ -256,7 +257,8 @@ export default function RainWorld() {
         <Greybox
           wireframe={DEV_TOOLS && show.wireframe}
           turf={show.grass}
-          parasolLight={parasol.light}
+          parasolLight={lamps.parasol}
+          tentLight={lamps.tent}
           onPick={(place) => mode !== 'seat' && setAsking(place)}
         />
         <Rig

@@ -24,6 +24,7 @@ import {
 import { devState } from './dev/devState';
 import { createLawn, PILE_LAYERS, turfShown } from './ground/turf';
 import { Parasol } from './places/Parasol';
+import { Tent } from './places/Tent';
 
 // Step 2 of the production order (docs/rain-world.md): the whole camp as
 // boxes and planes at their real sizes, before any model is generated.
@@ -137,6 +138,7 @@ export function Greybox({
   wireframe,
   turf,
   parasolLight,
+  tentLight,
   onPick,
 }: {
   wireframe: boolean;
@@ -144,6 +146,8 @@ export function Greybox({
   turf: boolean;
   /** How bright the parasol's lamps are, 0 to 1. */
   parasolLight: number;
+  /** How bright the tent's lamps are, 0 to 1. */
+  tentLight: number;
   /** A place that can be entered was clicked. */
   onPick: (place: Placed) => void;
 }) {
@@ -221,26 +225,31 @@ export function Greybox({
         <circleGeometry args={[PLAZA.radius, 32]} />
         <meshStandardMaterial color={COLORS.plaza} />
       </mesh>
-      {PLACED.filter((p) => p.kind !== 'parasol').map((p) => (
-        <mesh
-          key={p.id}
-          position={[p.x, baseHeight(p) + p.size[1] / 2, p.z]}
-          rotation-y={(-p.facing * Math.PI) / 180}
-          onClick={(e) => {
-            // A drag to look around ends in a click too; ignore those.
-            if (p.seats.length && e.delta < 5) onPick(p);
-          }}
-        >
-          <boxGeometry args={p.size} />
-          <meshStandardMaterial
-            color={COLORS[p.kind]}
-            transparent
-            opacity={p.kind === 'tent' || p.kind === 'car' ? 0.55 : 1}
-          />
-        </mesh>
-      ))}
+      {PLACED.filter((p) => p.kind !== 'parasol' && p.kind !== 'tent').map(
+        (p) => (
+          <mesh
+            key={p.id}
+            position={[p.x, baseHeight(p) + p.size[1] / 2, p.z]}
+            rotation-y={(-p.facing * Math.PI) / 180}
+            onClick={(e) => {
+              // A drag to look around ends in a click too; ignore those.
+              if (p.seats.length && e.delta < 5) onPick(p);
+            }}
+          >
+            <boxGeometry args={p.size} />
+            <meshStandardMaterial
+              color={COLORS[p.kind]}
+              transparent
+              opacity={p.kind === 'tent' || p.kind === 'car' ? 0.55 : 1}
+            />
+          </mesh>
+        )
+      )}
       {PLACED.filter((p) => p.kind === 'parasol').map((p) => (
         <Parasol key={p.id} place={p} light={parasolLight} />
+      ))}
+      {PLACED.filter((p) => p.kind === 'tent').map((p) => (
+        <Tent key={p.id} place={p} light={tentLight} onPick={onPick} />
       ))}
       <Trees />
     </group>
