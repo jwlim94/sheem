@@ -29,6 +29,7 @@
 | --- | --- | --- |
 | [큰 파라솔](#큰-파라솔) | 확정, 제작됨 (2026-12-04) | 첫 번째 에셋. 코드로 만들었다. Meshy를 쓰지 않았다 |
 | [텐트](#텐트) | 돔으로 코드로 만듦, 유저 확인 전 | 처음에는 A자 텐트였다. 이전 화풍의 이미지 2장은 쓰지 않는다 |
+| [텐트 침구](#텐트-침구) | 제작됨, 유저 확인 전 (2026-12-05) | 첫 Meshy 에셋. 이불 없는 라운저 하나를 세 번 놓았다 |
 | 차 | 아직 쓰지 않음 | |
 | 오두막과 함석 처마 | 아직 쓰지 않음 | |
 | 벤치 | 아직 쓰지 않음 | |
@@ -310,3 +311,115 @@ modern minimalist A-frame camping tent, two flat taut off-white canvas roof pane
 - 2026-12-04: 초안대로 코드로 만들었다 (`src/rain/places/Tent.tsx`). 대는 앞, 가운데, 뒤 세 쌍으로 했고, 바닥 전체에 깔개를 더했다. 유저가 실제 화면에서 보고 모양, 색, 크기를 정한다.
 - 2026-12-04: 처음 썼다. 이전 화풍(초록 지붕, 베이지 입구 천, 통통한 형태)으로 뽑아 둔 텐트 이미지 2장은 쓰지 않기로 했다.
 
+## 텐트 침구
+
+상태: **초안** (2026-12-05). Meshy로 만드는 첫 에셋이다. 지금은 코드로 만든 둥근 상자(매트리스, 이불, 베개)가 놓여 있다.
+
+### 왜 모델로 만드는가
+
+코드로 만든 침구가 딱딱하고 현실감이 없다고 유저가 말했다(2026-12-05). 닿는 곳의 그림자와 천의 결은 코드로 넣었지만, 주름과 처짐과 눌린 자국은 모양의 문제라 모델이 필요하다. 돔, 빗방울, 조명, 바닥은 코드로 둔다.
+
+### 역할
+
+- 텐트의 세 자리에 하나씩 놓인다. 한 세트만 만들어 세 번 놓고, 좌우를 뒤집거나 조금 돌려 달라 보이게 한다.
+- 자리 시점에서 화면 아래에 항상 걸린다. 풍경보다 눈을 끌면 안 된다.
+
+### 구조: 기대어 누워서 보는 자리 (유저 요청, 2026-12-05)
+
+유저가 "자연스럽게 누워서 볼 수 있게 되어 있는 구조"를 원했다. Claude는 이렇게 해석했다: 평평하게 누우면 천장을 보게 되므로, 등을 비스듬히 받쳐 눈이 저절로 앞의 풍경을 향하는 자리다. 유저의 확인이 필요하다.
+
+- 바닥에 놓는 낮은 좌식 라운저다. 다리가 없다.
+- 머리 쪽 3분의 1이 약 30도로 꺾여 올라와 등받이가 된다. 매트리스 한 장이 접힌 모양이다(따로 놓인 쐐기가 아니다).
+- 등받이 위쪽에 머리를 받치는 베개 하나.
+- 이불은 다리 쪽 3분의 2를 덮고, 허리께에서 한 번 접혀 젖혀 있다. 사람이 방금 빠져나온 듯 크고 느슨한 주름 몇 개.
+- 사람은 없다. 카메라가 그 사람의 눈이다.
+
+### 크기
+
+| 항목 | 값 | 근거 |
+| --- | --- | --- |
+| 너비 | 0.95m | 지금의 매트리스. 자리 간격이 1.35m라 사이가 0.4m 남는다 |
+| 길이 | 2.1m (펼친 길이). 등받이를 올리면 바닥에서 약 2.0m | 지금의 매트리스 |
+| 매트리스 두께 | 0.18m | 지금의 매트리스 |
+| 등받이 길이 | 약 0.75m, 각도 약 30도, 끝의 높이 약 0.55m | 눈높이가 바닥에서 0.62m(`layout.ts`의 0.72에서 데크 0.1을 뺀 값)라 머리가 이 높이에 온다 |
+| 발 쪽 높이 | 이불을 포함해 0.35m 이하 | 발 쪽이 높으면 바다를 가린다 |
+| 원점 | 바닥면의 한가운데. 머리가 +Z, 발이 -Z | 공통 규칙 |
+
+### 색과 질감
+
+- 매트리스와 베개: 밝은 오프화이트 리넨 (`#d9d2c3`, `#ece7dc` 근처).
+- 이불: 깊은 회갈색의 도톰한 니트나 울 (`#6d6258` 근처).
+- 2026-12-05 변경: (9)에서는 전부 밝은 무채색으로 뽑아 코드에서 색을 입히자고 제안했다. Meshy는 한 덩어리에 질감 한 장을 주기 때문에 부분마다 다른 색을 코드에서 입히기 어렵다. 그래서 최종 색으로 뽑고, 코드에서는 전체 밝기와 색조만 맞춘다.
+- 빛과 그림자가 그려지지 않은 질감이어야 한다(우리 조명과 겹친다). 무광.
+- 주름은 크고 적게. 사실적인 잔주름은 돔, 파라솔의 깔끔한 화풍과 어긋난다.
+
+### 예산
+
+- 삼각형 약 8,000개 이하 (세 번 놓으면 24,000개). 질감 1024px 한 장.
+- GLB.
+
+### 프롬프트
+
+이미지 생성 (Nano Banana Pro, 1:1, 레퍼런스 없음. 파라솔 때와 같은 설정):
+
+```
+A low floor lounger bed for glamping, product shot, three-quarter view from the front left, slightly above. A single thick mattress lying directly on the floor, no legs, no frame. The head third of the mattress is folded up at a gentle 30 degree angle to form a reclined backrest, so a person lies back and looks forward. One plump pillow resting at the top of the backrest. A thick knitted wool blanket covers the foot two thirds, folded back once at the waist, with a few large soft folds, as if someone just got up. Mattress and pillow in off-white linen, blanket in deep warm taupe grey. Low and long silhouette, the foot end stays flat and low. No person. Modern minimalist, clean simple shapes, stylized 3d game asset, soft matte, no outline, even flat lighting, no cast shadows, white background, single object, no ground.
+```
+
+이미지를 3D로 (Image to 3D): 대칭 끔, PBR 켬, 삼각형, 목표 약 8,000. 포즈 관련 설정 없음.
+
+글에서 바로 3D로 갈 때 (Text to 3D, 짧게):
+
+```
+Low floor lounger bed, thick mattress on the floor with the head third folded up 30 degrees as a reclined backrest, one plump pillow on the backrest, thick knitted blanket over the foot end folded back at the waist with a few large soft folds, off-white linen mattress and pillow, deep taupe grey blanket, no legs, no person, modern minimalist, stylized 3d game asset, soft matte
+```
+
+### 모델을 받은 뒤 확인할 것
+
+- 등받이가 실제로 꺾여 올라와 있는가(평평한 침대에 베개만 높인 것이 아닌가).
+- 발 쪽이 0.35m보다 낮은가. 자리 시점에서 바다를 가리지 않는가.
+- 질감에 빛과 그림자가 그려져 있지 않은가.
+- 바닥면이 평평한가(데크에 떠 보이지 않는가).
+- 세 개를 나란히 놓았을 때 같은 주름이 반복되어 보이지 않는가.
+- 돔과 파라솔 옆에서 혼자 사실적으로 튀지 않는가.
+
+### 넣을 때 코드에서 바꿀 것
+
+- 지금의 상자 침구를 모델로 바꾼다. 닿는 곳의 그림자(`contactTexture`)는 새 바닥 모양에 맞춘다.
+- 자리의 눈 위치(`layout.ts`의 `eye`)를 등받이와 베개의 실제 위치에 맞춘다.
+
+### 아직 정하지 않은 것
+
+- 유저가 말한 구조가 이 해석(등받이가 꺾인 좌식 라운저)이 맞는지.
+- 이불의 재질: 니트, 울, 누빔 가운데 무엇으로 할지.
+
+### 현재 방향 (2026-12-05 변경): 이불 없음
+
+위의 구조, 색, 프롬프트에서 이불에 관한 것은 이전 내용이다. 지금은 라운저와 베개만 만든다.
+
+- 구조: 머리 쪽 3분의 1이 약 30도 꺾인 좌식 라운저와 베개 하나. 이불은 없다. 매트리스 면은 매끈하고 눌린 자국만 조금 있다.
+- 색: 전체가 오프화이트 리넨이다. 색이 하나라서 코드에서 전체 색조와 밝기를 입힐 수 있다. 자리 시점에서 발 쪽이 풍경보다 밝으면 코드에서 어둡게 한다.
+- 크기, 예산, 3D 변환 설정은 그대로다.
+- 캐릭터는 이 위에 그대로 눕는다. 누운 자세와 자리 시점에서 내 몸을 어떻게 보일지는 캐릭터를 만들 때 정한다.
+
+이미지 프롬프트:
+
+```
+A low floor lounger bed for glamping, product shot, three-quarter view from the front left, slightly above. A single thick mattress lying directly on the floor, no legs, no frame. The head third of the mattress is folded up at a gentle 30 degree angle to form a reclined backrest, so a person lies back and looks forward. One plump pillow resting at the top of the backrest. No blanket, the mattress surface is bare and smooth with only a few soft dents. Mattress and pillow in off-white linen. Low and long silhouette, the foot end stays flat and low. No person. Modern minimalist, clean simple shapes, stylized 3d game asset, soft matte, no outline, even flat lighting, no cast shadows, white background, single object, no ground.
+```
+
+### 변경 기록
+
+- 2026-12-05: 처음 썼다.
+- 2026-12-05: 첫 이미지(Nano Banana Pro, 1:1)를 뽑았다. 등받이가 실제로 꺾였고 이불의 주름과 색이 좋았다. 걸린 점은 발 쪽 매트리스가 하얗게 드러난 것과 옆으로 늘어진 얇은 이불 자락이었다.
+- 2026-12-05: 이불을 빼기로 했다(유저 결정). 유저의 이유: 캐릭터가 여기에 눕는 애니메이션이 들어갈 텐데, 모델에 이불이 붙어 있으면 덮지 못하고 깔고 눕게 되어 어색하다. Claude는 이불을 따로 떼어 빈 자리용과 덮은 모양 두 가지로 만들자고 제안했다(몸을 가려 누운 자세가 쉬워지고, 자리 시점에서 다리 역할을 하고, 발 쪽의 흰색을 가린다). 유저는 몸의 굴곡을 따라 자연스럽게 덮는 것이 쉽지 않다고 보고 없는 쪽을 택했다. Claude도 동의했다: 덮은 이불은 정해진 한 자세와 한 체형에 맞춘 고정된 모양으로만 만들 수 있어서, 체형이나 자세가 달라지면 몸이 뚫고 나온다.
+- 2026-12-05: 이불 없는 이미지를 두 장 뽑았다. 첫 장은 얇고 각지고 단추 자국(누빔 점)이 있었고, 둘째 장은 두껍고 둥글고 꺾인 곳의 주름이 자연스러웠다. 둘째 장으로 정했다(Claude가 권하고 유저가 진행). 등받이가 주문한 30도보다 가파르다(약 40도).
+- 2026-12-05: Image to 3D(Meshy 7.5, 질감 2K)로 변환했다. 면이 419,506개로 나와 Remesh(Fixed 10K, Triangle)로 10,000개(꼭짓점 6,300개)로 줄였다. 모양과 질감은 거의 그대로였다.
+- 2026-12-05: 프로젝트에 넣었다 (`public/models/rain/tent-lounger.glb`, `Tent.tsx`의 `Loungers`).
+  - 받은 파일은 8.0MB였다(2048px PNG 질감 세 장이 7.6MB). 색과 노멀 질감을 1024px JPEG로 줄이고, 금속/거칠기 질감은 빼고 값(금속 0, 거칠기 1)으로 대신했다. 지금 0.65MB다. 원본은 유저의 내려받기 폴더와 Meshy 작업 공간에 있다.
+  - 실제 크기: 너비 0.95m, 길이 1.9m, 높이 0.58m, 매트리스 두께 약 0.21m. 1.05배로 놓아 너비 1.0m, 길이 2.0m다. 파일에서 머리가 -Z라 반 바퀴 돌려 놓는다.
+  - 등받이 밑은 채워지지 않고 떠 있다. 텐트 벽 쪽이라 자리와 앞쪽 밖에서는 보이지 않았다.
+  - 세 개가 같아 보이지 않게 왼쪽은 좌우를 뒤집고, 양옆은 2도씩 돌렸다.
+  - 색은 코드에서 `#d6cfc2`를 곱한다.
+  - 코드의 상자 침구(매트리스, 이불, 베개)와 그 질감(매트리스의 닿는 그림자, 리넨과 니트 결)을 없앴다. 바닥의 닿는 그림자는 라운저 자리에 맞췄다.
+  - 자리의 눈 높이를 0.72에서 0.78로 올렸다(베개 면에서 약 9cm 위). 눈은 라운저 한가운데에서 머리 쪽으로 0.5m다.

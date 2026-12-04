@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { Suspense, useEffect, useMemo } from 'react';
 import {
   AdditiveBlending,
   BufferGeometry,
@@ -8,13 +8,15 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   IcosahedronGeometry,
+  Mesh,
+  MeshStandardMaterial,
   RepeatWrapping,
   ShaderMaterial,
   SRGBColorSpace,
   Vector2,
   Vector3,
 } from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { useGLTF } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
 import { SKY_GLSL } from '../atmosphere/skyGlsl';
 import { skyUniforms } from '../atmosphere/skyState';
@@ -27,16 +29,21 @@ import { bar, CLOTH, GLOW, haloTexture, merged } from './parts';
 // beading and running on them from inside; the rest are pale cloth with
 // stitched seams, lit warm by strings of small lamps. The front stands open.
 // It stands on a raised deck, so the beds look over the lawn to the sea.
-// Inside, three beds side by side, straight on a plain floor sheet. Its sizes come
+// Inside, three loungers side by side, straight on a plain floor sheet. Its sizes come
 // from the layout, so the seats and the rain fit.
 
-const BED = '#d9d2c3';
-const BLANKET = '#6d6258';
+// The bed at each place: a floor lounger whose head end folds up into a
+// backrest, with a pillow, modelled in Meshy (docs/rain-assets.md). Its head
+// is at -z in the file. `LOUNGER` tints its off-white linen.
+const LOUNGER_URL = '/models/rain/tent-lounger.glb';
+const LOUNGER = '#d6cfc2';
+const LOUNGER_SCALE = 1.05;
+/** How far in front of the eye the middle of the lounger lies, metres. */
+const LOUNGER_AHEAD = 0.5;
 const UNDER = '#2f2b28';
 // The floor inside: one plain matte sheet, cool enough to stay neutral under
 // the warm lamp, so nothing on it pulls the eye down from the view.
 const FLOOR = '#605f63';
-const PILLOW = '#ece7dc';
 
 /** Panels within this many degrees of straight ahead are clear. */
 const CLEAR_SPAN = 72;
@@ -57,8 +64,6 @@ const DECK_HEIGHT = 0.1;
 /** How deep the weave of each cloth reads. */
 const WEAVE = {
   floor: new Vector2(0.45, 0.45),
-  linen: new Vector2(0.3, 0.3),
-  knit: new Vector2(0.4, 0.4),
 };
 
 /** How bright the lamps are, for the glints on the wet panels. */
@@ -628,7 +633,6 @@ function weaveTexture(radius: number, tile: number) {
 
 function build(place: Placed) {
   const radius = place.size[0] / 2;
-  const top = DECK_HEIGHT;
   const dome = domeGeometry(radius);
 
   const deck = new CylinderGeometry(
@@ -637,47 +641,13 @@ function build(place: Placed) {
     DECK_HEIGHT,
     40
   ).translate(0, DECK_HEIGHT / 2, 0);
-  // A bed for each place, head to the back: mattress, blanket, and a big
-  // pillow propped up to lean on.
-  const beds: BufferGeometry[] = [];
-  const blankets: BufferGeometry[] = [];
-  const pillows: BufferGeometry[] = [];
-  // Where each rests, from above, for the shadows under them.
-  const onFloor: Patch[] = [];
-  const onBed: Patch[] = [];
-  for (const seat of place.seats) {
-    const [x, , z] = seat.eye;
-    onFloor.push({ x, z: z - 0.35, w: 0.95, d: 2.1 });
-    onBed.push(
-      { x, z: z - 0.8, w: 1.03, d: 1.25 },
-      { x, z: z + 0.36, w: 0.66, d: 0.4 }
-    );
-    beds.push(
-      new RoundedBoxGeometry(0.95, 0.18, 2.1, 4, 0.07).translate(
-        x,
-        top + 0.09,
-        z - 0.35
-      )
-    );
-    blankets.push(
-      new RoundedBoxGeometry(1.03, 0.14, 1.25, 4, 0.06).translate(
-        x,
-        top + 0.14,
-        z - 0.8
-      ),
-      // The rise of legs under the blanket.
-      new RoundedBoxGeometry(0.5, 0.2, 1.1, 5, 0.1).translate(
-        x,
-        top + 0.17,
-        z - 0.82
-      )
-    );
-    pillows.push(
-      new RoundedBoxGeometry(0.7, 0.22, 0.55, 5, 0.1)
-        .rotateX(-0.6)
-        .translate(x, top + 0.36, z + 0.42)
-    );
-  }
+  // Where each lounger rests, from above, for the shadow under it.
+  const onFloor: Patch[] = place.seats.map((seat) => ({
+    x: seat.eye[0],
+    z: seat.eye[2] - LOUNGER_AHEAD,
+    w: 0.95 * LOUNGER_SCALE,
+    d: 1.9 * LOUNGER_SCALE,
+  }));
 
   // The raised deck the dome stands on: boards reaching a little beyond the
   // dome, and a dark base set back under them.
@@ -703,19 +673,55 @@ function build(place: Placed) {
     deck: flatUv(deck, radius),
     platform: platform.length ? merged(platform) : new BufferGeometry(),
     base: base.length ? merged(base) : new BufferGeometry(),
-    beds: flatUv(merged(beds), radius),
-    blankets: flatUv(merged(blankets), radius),
-    pillows: flatUv(merged(pillows), radius),
     boards: boardsTexture(),
     floorShade: contactTexture(radius, onFloor, 0.18, 0.55, 0.3),
-    bedShade: contactTexture(radius, onBed, 0.1, 0.5),
     canvas: weaveTexture(radius, 0.05),
-    linen: weaveTexture(radius, 0.028),
-    knit: weaveTexture(radius, 0.045),
     shine: clothShineTexture(),
     halo: haloTexture(),
   };
 }
+
+/** A lounger at each seat, head to the back; the outer two turned a little. */
+function Loungers({ place }: { place: Placed }) {
+  const { scene } = useGLTF(LOUNGER_URL);
+  const { geometry, material, rest } = useMemo(() => {
+    let found: Mesh | null = null;
+    scene.traverse((child) => {
+      if (!found && child instanceof Mesh) found = child;
+    });
+    const mesh = found as unknown as Mesh;
+    const material = (mesh.material as MeshStandardMaterial).clone();
+    material.color.set(LOUNGER);
+    mesh.geometry.computeBoundingBox();
+    // How far its underside is below its own origin.
+    const rest = -mesh.geometry.boundingBox!.min.y * LOUNGER_SCALE;
+    return { geometry: mesh.geometry, material, rest };
+  }, [scene]);
+  useEffect(() => () => material.dispose(), [material]);
+  return place.seats.map((seat) => {
+    const side = Math.sign(seat.eye[0]);
+    return (
+      <mesh
+        key={seat.id}
+        geometry={geometry}
+        material={material}
+        position={[
+          seat.eye[0],
+          DECK_HEIGHT + rest,
+          seat.eye[2] - LOUNGER_AHEAD,
+        ]}
+        rotation-y={Math.PI + side * 0.035}
+        // The left one is mirrored, so the three do not crease alike.
+        scale={[
+          side < 0 ? -LOUNGER_SCALE : LOUNGER_SCALE,
+          LOUNGER_SCALE,
+          LOUNGER_SCALE,
+        ]}
+      />
+    );
+  });
+}
+useGLTF.preload(LOUNGER_URL);
 
 /** The tent at its place. `light` is how bright its lamps are, 0 to 1. */
 export function Tent({
@@ -739,10 +745,7 @@ export function Tent({
       }
       parts.boards.dispose();
       parts.floorShade.dispose();
-      parts.bedShade.dispose();
       parts.canvas.dispose();
-      parts.linen.dispose();
-      parts.knit.dispose();
       parts.shine.dispose();
       parts.halo.dispose();
     },
@@ -813,11 +816,11 @@ export function Tent({
           blending={AdditiveBlending}
         />
       </points>
-      {/* The glow of the string of lamps, as one light behind the beds. */}
+      {/* The glow of the string of lamps, as one light over the beds. */}
       <pointLight
-        position={[0, place.size[1] * 0.5, place.size[0] * 0.2]}
+        position={[0, place.size[1] * 0.62, 0]}
         color={GLOW}
-        intensity={13 * light}
+        intensity={8 * light}
         distance={12}
         decay={2}
       />
@@ -836,31 +839,9 @@ export function Tent({
           roughness={1}
         />
       </mesh>
-      <mesh geometry={parts.beds}>
-        <meshStandardMaterial
-          color={BED}
-          map={parts.bedShade}
-          normalMap={parts.linen}
-          normalScale={WEAVE.linen}
-          roughness={1}
-        />
-      </mesh>
-      <mesh geometry={parts.blankets}>
-        <meshStandardMaterial
-          color={BLANKET}
-          normalMap={parts.knit}
-          normalScale={WEAVE.knit}
-          roughness={1}
-        />
-      </mesh>
-      <mesh geometry={parts.pillows}>
-        <meshStandardMaterial
-          color={PILLOW}
-          normalMap={parts.linen}
-          normalScale={WEAVE.linen}
-          roughness={1}
-        />
-      </mesh>
+      <Suspense fallback={null}>
+        <Loungers place={place} />
+      </Suspense>
     </group>
   );
 }

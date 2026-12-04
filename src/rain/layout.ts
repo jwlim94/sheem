@@ -157,9 +157,9 @@ export const PLACED: Placed[] = [
     // Three beds side by side, each leaned back on a big pillow: low enough
     // to rest, upright enough to see the sea. The middle one comes first.
     seats: [
-      seat('tent-middle', '텐트 가운데', [0, 0.72, 0.9], 'lie', 0, 8, 80),
-      seat('tent-left', '텐트 왼쪽', [-1.35, 0.72, 0.9], 'lie', 0, 8, 80),
-      seat('tent-right', '텐트 오른쪽', [1.35, 0.72, 0.9], 'lie', 0, 8, 80),
+      seat('tent-middle', '텐트 가운데', [0, 0.78, 0.9], 'lie', 0, 8, 80),
+      seat('tent-left', '텐트 왼쪽', [-1.35, 0.78, 0.9], 'lie', 0, 8, 80),
+      seat('tent-right', '텐트 오른쪽', [1.35, 0.78, 0.9], 'lie', 0, 8, 80),
     ],
   },
   {
