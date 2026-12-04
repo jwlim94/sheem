@@ -14,6 +14,7 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { ThreeEvent } from '@react-three/fiber';
+import { SKY_GLSL } from '../atmosphere/skyGlsl';
 import { skyUniforms } from '../atmosphere/skyState';
 import { baseHeight, type Placed } from '../layout';
 import { bar, CLOTH, GLOW, haloTexture, merged } from './parts';
@@ -62,6 +63,8 @@ function domeGeometry(radius: number) {
 
   const clear: number[] = [];
   const plane: number[] = [];
+  const acrossAt: number[] = [];
+  const downAt: number[] = [];
   const steep: number[] = [];
   const normal: number[] = [];
   const cloth: number[] = [];
@@ -110,6 +113,8 @@ function domeGeometry(radius: number) {
     const across = n.clone().cross(down);
     for (const v of tri) {
       clear.push(v.x, v.y, v.z);
+      acrossAt.push(across.x, across.y, across.z);
+      downAt.push(down.x, down.y, down.z);
       plane.push(v.dot(across), v.dot(down));
       steep.push(Math.sqrt(1 - n.y * n.y));
       normal.push(n.x, n.y, n.z);
@@ -121,6 +126,8 @@ function domeGeometry(radius: number) {
   panes.setAttribute('position', new Float32BufferAttribute(clear, 3));
   panes.setAttribute('normal', new Float32BufferAttribute(normal, 3));
   panes.setAttribute('aPlane', new Float32BufferAttribute(plane, 2));
+  panes.setAttribute('aAcross', new Float32BufferAttribute(acrossAt, 3));
+  panes.setAttribute('aDown', new Float32BufferAttribute(downAt, 3));
   panes.setAttribute('aSteep', new Float32BufferAttribute(steep, 1));
   const panels = new BufferGeometry();
   panels.setAttribute('position', new Float32BufferAttribute(cloth, 3));
@@ -209,108 +216,209 @@ function domeGeometry(radius: number) {
 }
 
 /**
- * The clear panels: nearly nothing to see but the rain on them. Drops bead
- * where they land, grow and go; now and then one runs down, leaving a trail.
+ * The clear panels: nearly nothing to see but the rain on them. A drop
+ * lands and beads where it fell. Small beads stay put until they dry; a big
+ * one, once it has gathered enough, lets go and slides down the panel,
+ * shrinking as it leaves a thin wet trail, and a new drop lands somewhere
+ * else. Each bead is drawn as the small lens it is: it shows the real sky
+ * behind it upside down, dark at its rim, with a glint from the lamps.
  */
 function paneMaterial() {
   return new ShaderMaterial({
-    uniforms: {
-      uClock: skyUniforms.uClock,
-      uRain: skyUniforms.uRain,
-      uPhase: skyUniforms.uPhase,
-      uLamp: lampLevel,
-    },
+    uniforms: { ...skyUniforms, uLamp: lampLevel },
     transparent: true,
     depthWrite: false,
     side: DoubleSide,
     vertexShader: /* glsl */ `
       attribute vec2 aPlane;
+      attribute vec3 aAcross;
+      attribute vec3 aDown;
       attribute float aSteep;
       varying vec2 vPlane;
       varying float vSteep;
       varying vec3 vNormal;
+      varying vec3 vAcross;
+      varying vec3 vDown;
       varying vec3 vToEye;
       void main() {
         vPlane = aPlane;
         vSteep = aSteep;
         vec4 w = modelMatrix * vec4(position, 1.0);
         vNormal = normalize(mat3(modelMatrix) * normal);
+        vAcross = normalize(mat3(modelMatrix) * aAcross);
+        vDown = normalize(mat3(modelMatrix) * aDown);
         vToEye = cameraPosition - w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform float uClock;
+      ${SKY_GLSL}
       uniform float uRain;
-      uniform float uPhase;
       uniform float uLamp;
       varying vec2 vPlane;
       varying float vSteep;
       varying vec3 vNormal;
+      varying vec3 vAcross;
+      varying vec3 vDown;
       varying vec3 vToEye;
 
-      float hash(vec2 p) {
-        vec3 q = fract(vec3(p.xyx) * 0.1031);
-        q += dot(q, q.yzx + 33.33);
-        return fract((q.x + q.y) * q.z);
+      // The drop over this spot, if one is: xy where on the drop the spot
+      // is (the centre is 0, the rim is length 1), z how much it covers.
+      // "d" is the spot's place from the drop's centre and "r" its size.
+      vec3 bead(vec2 d, float r, float lump) {
+        // A little taller than wide and never quite round.
+        d.y *= 0.86;
+        float turn = atan(d.y, d.x);
+        float edge = r * (1.0 + 0.06 * sin(turn * 3.0 + lump * 30.0) + 0.03 * sin(turn * 5.0 + lump * 70.0));
+        float far = length(d) / max(edge, 1e-4);
+        return vec3(d / max(edge, 1e-4), smoothstep(1.0, 0.86, far));
       }
 
-      // Beads in a grid of cells: x how much of a bead covers the spot,
-      // y its glint, z how far down the bead the spot is (times x).
-      vec3 beads(vec2 p, float cell, float seed) {
+      // The big drops, in cells of this size, and how long one takes to
+      // slide off.
+      const float BIG = 0.13;
+      const float BIG_SEED = 41.0;
+      const float SLIDE = 4.5;
+
+      // When a sliding drop last passed over the spot "c": the time on the
+      // clock, or long ago if none has.
+      float sweptAt(vec2 c) {
+        float last = -1e5;
+        vec2 here = floor(c / BIG);
+        for (int k = 0; k < 8; k++) {
+          vec2 id = here - vec2(0.0, float(k));
+          float h = hash12(id + BIG_SEED);
+          float period = mix(46.0, 18.0, uRain) * (0.7 + 0.6 * h);
+          float round = floor(uClock / period + h * 23.0);
+          // This turn's drop, and the one before it.
+          for (int back = 0; back < 2; back++) {
+            float r = round - float(back);
+            vec2 key = id + BIG_SEED + r * 0.53;
+            if (hash12(key + 8.7) > 0.12 + 0.4 * uRain) continue;
+            if (hash12(key + 6.3) > 0.6) continue;
+            vec2 centre = (id + 0.3 + 0.4 * vec2(hash12(key + 1.3), hash12(key + 2.7))) * BIG;
+            float size = BIG * (0.07 + 0.08 * hash12(key + 4.1));
+            float reach = (0.35 + 0.55 * hash12(key + 9.9)) * (0.45 + 0.8 * vSteep);
+            float along = c.y - centre.y;
+            if (along < 0.0 || along > reach) continue;
+            float wander = sin(along * 26.0 + h * 40.0) * 0.007;
+            if (abs(c.x - centre.x - wander) > size + 0.01) continue;
+            // It slides faster as it goes: the square root undoes that.
+            float t = (r + 1.0 - h * 23.0) * period - SLIDE * (1.0 - sqrt(along / reach));
+            if (t <= uClock) last = max(last, t);
+          }
+        }
+        return last;
+      }
+
+      // Small beads: they land, sit a while, and dry.
+      vec3 smallBeads(vec2 p, float cell, float seed) {
         vec2 id = floor(p / cell);
-        vec2 f = fract(p / cell);
-        float h = hash(id + seed);
-        float life = fract(uClock * (0.02 + 0.05 * hash(id + seed + 5.1)) + h * 9.0);
-        float there = step(hash(id + seed + 8.7), 0.06 + 0.4 * uRain);
-        vec2 centre = 0.3 + 0.4 * vec2(hash(id + seed + 1.3), hash(id + seed + 2.7));
-        float r = (0.07 + 0.25 * h * h) * smoothstep(0.0, 0.25, life) * (1.0 - smoothstep(0.9, 1.0, life));
-        vec2 off = f - centre;
-        // A little taller than wide, as a drop hanging on a slope is.
-        off.y *= 0.8;
-        float body = smoothstep(r, r * 0.6, length(off)) * there;
-        float glint = smoothstep(r * 0.45, 0.0, length(off + vec2(0.3, 0.35) * r)) * body;
-        return vec3(body, glint, body * clamp(0.5 + 0.5 * off.y / max(r, 1e-4), 0.0, 1.0));
+        float h = hash12(id + seed);
+        float period = mix(30.0, 14.0, h);
+        float turn = uClock / period + h * 19.0;
+        float round = floor(turn);
+        float life = fract(turn);
+        vec2 key = id + seed + round * 0.37;
+        float there = step(hash12(key + 8.7), 0.1 + 0.5 * uRain);
+        vec2 centre = (id + 0.28 + 0.44 * vec2(hash12(key + 1.3), hash12(key + 2.7))) * cell;
+        float size = cell * (0.08 + 0.2 * hash12(key + 4.1));
+        // It lands at once, a touch splayed, and shrinks away at the end.
+        size *= (1.0 + 0.35 * exp(-life * 220.0)) * (1.0 - smoothstep(0.82, 1.0, life));
+        vec3 b = bead(p - centre, size, h);
+        // A drop sliding past takes the bead with it; the spot stays bare
+        // until a new drop lands there.
+        float born = (round - h * 19.0) * period;
+        b.z *= there * step(sweptAt(centre), born);
+        return b;
       }
 
-      // Drops running down in lanes, as for beads.
-      vec3 runs(vec2 p, float lane, float seed) {
-        float id = floor(p.x / lane);
-        float h = hash(vec2(id, seed));
-        float there = step(hash(vec2(id, seed + 3.3)), 0.12 + 0.45 * uRain);
-        float x = (fract(p.x / lane) - 0.5) * lane + sin(p.y * 9.0 + h * 40.0) * 0.006;
-        float reach = 1.6 + 1.4 * h;
-        float speed = (0.12 + 0.3 * h) * (0.3 + vSteep);
-        float s = fract((uClock * speed - p.y) / reach + h);
-        float ahead = min(s, 1.0 - s) * reach;
-        float head = smoothstep(0.016, 0.008, length(vec2(x, ahead * 0.7)));
-        float trail = smoothstep(0.006, 0.002, abs(x)) * exp(-s * reach / 0.3) * 0.5;
-        float body = max(head, trail);
-        return vec3(body, head * 0.6, body * 0.6) * there;
+      // Big beads: some of them let go and slide down. xyz as bead; "trail"
+      // is the wet line a sliding one leaves.
+      vec3 bigBeads(vec2 p, out float trail) {
+        float cell = BIG;
+        float seed = BIG_SEED;
+        vec3 best = vec3(0.0);
+        trail = 0.0;
+        vec2 here = floor(p / cell);
+        // A drop that has slid is below the cell it landed in, so look in
+        // the cells above this one too.
+        for (int k = 0; k < 8; k++) {
+          vec2 id = here - vec2(0.0, float(k));
+          float h = hash12(id + seed);
+          float period = mix(46.0, 18.0, uRain) * (0.7 + 0.6 * h);
+          float turn = uClock / period + h * 23.0;
+          float round = floor(turn);
+          float life = fract(turn);
+          vec2 key = id + seed + round * 0.53;
+          if (hash12(key + 8.7) > 0.12 + 0.4 * uRain) continue;
+          vec2 centre = (id + 0.3 + 0.4 * vec2(hash12(key + 1.3), hash12(key + 2.7))) * cell;
+          float size = cell * (0.07 + 0.08 * hash12(key + 4.1));
+          // It grows as more rain joins it.
+          size *= (1.0 + 0.3 * exp(-life * 300.0)) * (0.7 + 0.3 * smoothstep(0.0, 0.7, life));
+          // The last few seconds: it slides, faster as it goes, and thins.
+          float slides = step(hash12(key + 6.3), 0.6);
+          float go = clamp((life - (1.0 - SLIDE / period)) * period / SLIDE, 0.0, 1.0);
+          float fall = slides * go * go * (0.35 + 0.55 * hash12(key + 9.9)) * (0.45 + 0.8 * vSteep);
+          // It gathers the beads in its way and swells, then runs out.
+          size *= (1.0 + 0.3 * slides * go) * (1.0 - smoothstep(0.8, 1.0, go));
+          // One that does not slide dries where it is.
+          size *= mix(1.0 - smoothstep(0.88, 1.0, life), 1.0, slides);
+          vec2 at = centre + vec2(sin(fall * 26.0 + h * 40.0) * 0.007 * slides, fall);
+          vec3 b = bead(p - at, size, h);
+          if (b.z > best.z) best = b;
+          // Its trail, from where it sat to where it is, fading behind it.
+          float along = p.y - centre.y;
+          float wander = sin(along * 26.0 + h * 40.0) * 0.007;
+          float line = smoothstep(0.004, 0.0015, abs(p.x - centre.x - wander));
+          trail = max(trail, line * step(0.0, along) * step(along, fall) * exp(-(fall - along) / 0.22) * (1.0 - go * go));
+        }
+        return best;
       }
 
       void main() {
-        vec3 view = normalize(vToEye);
-        float facing = abs(dot(normalize(vNormal), view));
+        vec3 look = -normalize(vToEye);
+        float facing = abs(dot(normalize(vNormal), look));
         float sheen = pow(1.0 - facing, 3.0);
 
-        vec3 wet = beads(vPlane, 0.05, 0.0) + beads(vPlane + 3.7, 0.12, 17.0);
-        wet += runs(vPlane, 0.11, 41.0);
-        float water = clamp(wet.x, 0.0, 1.0);
-        float low = clamp(wet.z / max(wet.x, 1e-3), 0.0, 1.0);
+        float trail;
+        vec3 drop = bigBeads(vPlane, trail);
+        vec3 small = smallBeads(vPlane, 0.045, 0.0);
+        if (small.z > drop.z) drop = small;
+        small = smallBeads(vPlane + 3.7, 0.022, 17.0);
+        if (small.z > drop.z) drop = small;
 
         float day = mix(1.0, 0.25, uPhase);
-        vec3 sky = vec3(0.56, 0.64, 0.78) * day;
-        vec3 lampLight = vec3(1.0, 0.85, 0.64) * uLamp;
-        vec3 pane = sky * 0.35 + lampLight * 0.05;
-        // A drop is a small lens: it shows what is behind it upside down,
-        // the dark ground at its top and the bright sky at its bottom, with
-        // a glint from the sky and from the lamps.
-        vec3 drop = mix(sky * 0.12, sky * 1.25, smoothstep(0.25, 0.85, low));
-        drop += (sky * 0.8 + lampLight * 0.7) * wet.y;
-        vec3 col = mix(pane, drop, water);
+        vec3 lamp = vec3(1.0, 0.85, 0.64) * uLamp;
+        vec3 pane = vec3(0.56, 0.64, 0.78) * day * 0.35 + lamp * 0.05;
+        vec3 col = pane;
+        float alpha = 0.05 + 0.3 * sheen + trail * 0.16;
+        col += vec3(0.3, 0.34, 0.4) * day * trail;
 
-        float alpha = 0.05 + 0.3 * sheen + water * 0.5;
+        if (drop.z > 0.003) {
+          // The drop is a dome of water. Light through it is bent across
+          // its centre, so it shows what is behind it upside down: the sky
+          // at its bottom, the ground and the sea at its top.
+          vec2 n = drop.xy;
+          float up = sqrt(max(1.0 - dot(n, n), 0.0));
+          vec3 dir = normalize(look - 0.8 * (n.x * vAcross + n.y * vDown));
+          vec3 sky = skyColor(normalize(vec3(dir.x, abs(dir.y), dir.z)), 0.0);
+          vec3 low = skyColor(normalize(vec3(dir.x, 0.02, dir.z)), 0.0) * 0.55;
+          // The turn from ground to sky is soft: a hard line across a drop
+          // made it look like an eye.
+          vec3 through = mix(low, sky, smoothstep(-0.45, 0.45, dir.y)) * 1.4;
+          // A little darker toward the rim, where the water turns the light
+          // away, with a brighter edge along the bottom where it gathers.
+          through *= 0.6 + 0.4 * up;
+          through += sky * 0.7 * smoothstep(0.55, 1.0, n.y) * (1.0 - up);
+          // The glint: the lamps inside, and the sky's own light.
+          float glint = smoothstep(0.3, 0.0, length(n - vec2(-0.32, -0.42)));
+          through += (lamp * 0.45 + sky * 1.6 + 0.01) * glint;
+          through += lamp * 0.02 * up;
+          col = mix(col, through, drop.z);
+          alpha = mix(alpha, 0.7, drop.z);
+        }
+
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.95));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
