@@ -8,8 +8,10 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   IcosahedronGeometry,
+  RepeatWrapping,
   ShaderMaterial,
   SRGBColorSpace,
+  Vector2,
   Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -24,11 +26,16 @@ import { bar, CLOTH, GLOW, haloTexture, merged } from './parts';
 // and meet in faint seams, so the view is wide and the rain can be seen
 // beading and running on them from inside; the rest are pale cloth with
 // stitched seams, lit warm by strings of small lamps. The front stands open.
-// Inside, a round deck with three beds side by side, straight on the boards. Its sizes come from
-// the layout, so the seats and the rain fit.
+// It stands on a raised deck, so the beds look over the lawn to the sea.
+// Inside, three beds side by side, straight on a plain floor sheet. Its sizes come
+// from the layout, so the seats and the rain fit.
 
 const BED = '#d9d2c3';
-const BLANKET = '#b9a78d';
+const BLANKET = '#6d6258';
+const UNDER = '#2f2b28';
+// The floor inside: one plain matte sheet, cool enough to stay neutral under
+// the warm lamp, so nothing on it pulls the eye down from the view.
+const FLOOR = '#605f63';
 const PILLOW = '#ece7dc';
 
 /** Panels within this many degrees of straight ahead are clear. */
@@ -46,6 +53,13 @@ const DOOR_SPAN = 30;
 const DOOR_BELOW = 0.8;
 
 const DECK_HEIGHT = 0.1;
+
+/** How deep the weave of each cloth reads. */
+const WEAVE = {
+  floor: new Vector2(0.45, 0.45),
+  linen: new Vector2(0.3, 0.3),
+  knit: new Vector2(0.4, 0.4),
+};
 
 /** How bright the lamps are, for the glints on the wet panels. */
 const lampLevel = { value: 1 };
@@ -478,15 +492,136 @@ function boardsTexture() {
   let seed = 7;
   for (let i = 0; i < boards; i++) {
     seed = (seed * 16807) % 2147483647;
-    const tone = 0.9 + 0.1 * (seed / 2147483647);
+    const tone = 0.93 + 0.07 * (seed / 2147483647);
     const v = (k: number) => Math.round(k * tone);
-    ctx.fillStyle = `rgb(${v(196)},${v(174)},${v(144)})`;
+    ctx.fillStyle = `rgb(${v(146)},${v(128)},${v(108)})`;
     ctx.fillRect(0, (i * n) / boards, n, n / boards);
-    ctx.fillStyle = 'rgba(40,30,22,0.55)';
+    ctx.fillStyle = 'rgba(40,30,22,0.28)';
     ctx.fillRect(0, (i * n) / boards, n, 1.5);
   }
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/**
+ * Lays a part's texture flat over the tent's floor, seen from above: the
+ * whole width of the dome is 0 to 1. One drawing of where things stand can
+ * then shade everything under it.
+ */
+function flatUv(g: BufferGeometry, radius: number) {
+  const at = g.getAttribute('position');
+  const uv = new Float32Array(at.count * 2);
+  for (let i = 0; i < at.count; i++) {
+    uv[i * 2] = at.getX(i) / (radius * 2) + 0.5;
+    uv[i * 2 + 1] = at.getZ(i) / (radius * 2) + 0.5;
+  }
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  return g;
+}
+
+type Patch = { x: number; z: number; w: number; d: number };
+
+/**
+ * The dark that gathers where one thing rests on another, drawn from above:
+ * white, with a soft shadow spreading `spread` metres out from each patch.
+ * With `rim`, the floor also dims toward the foot of the dome's wall.
+ */
+function contactTexture(
+  radius: number,
+  patches: Patch[],
+  spread: number,
+  depth: number,
+  rim = 0
+) {
+  const n = 1024;
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const ctx = c.getContext('2d')!;
+  const px = n / (radius * 2);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, n, n);
+  if (rim > 0) {
+    const g = ctx.createRadialGradient(
+      n / 2,
+      n / 2,
+      n * 0.34,
+      n / 2,
+      n / 2,
+      n / 2
+    );
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, `rgba(0,0,0,${rim})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, n, n);
+  }
+  const steps = 14;
+  ctx.fillStyle = `rgba(0,0,0,${1 - Math.pow(1 - depth, 1 / steps)})`;
+  for (const p of patches) {
+    for (let i = 0; i < steps; i++) {
+      const grow = spread * (1 - i / steps);
+      ctx.beginPath();
+      ctx.roundRect(
+        (p.x - p.w / 2 - grow + radius) * px,
+        (p.z - p.d / 2 - grow + radius) * px,
+        (p.w + grow * 2) * px,
+        (p.d + grow * 2) * px,
+        (grow + 0.06) * px
+      );
+      ctx.fill();
+    }
+  }
+  const t = new CanvasTexture(c);
+  t.flipY = false;
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/**
+ * The weave of cloth as a normal map: threads crossing over and under, each
+ * a little uneven. `tile` is how many metres four threads take, across a
+ * floor `radius` wide.
+ */
+function weaveTexture(radius: number, tile: number) {
+  const n = 64;
+  const threads = 4;
+  let seed = 11;
+  const rough = new Float32Array(n * n);
+  for (let i = 0; i < rough.length; i++) {
+    seed = (seed * 16807) % 2147483647;
+    rough[i] = seed / 2147483647;
+  }
+  const height = (i: number, j: number) => {
+    const x = ((i + n) % n) / n;
+    const y = ((j + n) % n) / n;
+    const turn = Math.PI * 2 * threads;
+    return (
+      Math.cos(turn * x) * Math.cos(turn * y) * 0.5 +
+      rough[((j + n) % n) * n + ((i + n) % n)] * 0.18
+    );
+  };
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const ctx = c.getContext('2d')!;
+  const image = ctx.createImageData(n, n);
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const dx = height(i + 1, j) - height(i - 1, j);
+      const dy = height(i, j + 1) - height(i, j - 1);
+      const len = Math.hypot(dx, dy, 1);
+      const k = (j * n + i) * 4;
+      image.data[k] = (-dx / len) * 127 + 128;
+      image.data[k + 1] = (-dy / len) * 127 + 128;
+      image.data[k + 2] = (1 / len) * 127 + 128;
+      image.data[k + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  const t = new CanvasTexture(c);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.repeat.setScalar((radius * 2) / tile);
   t.anisotropy = 8;
   return t;
 }
@@ -507,8 +642,16 @@ function build(place: Placed) {
   const beds: BufferGeometry[] = [];
   const blankets: BufferGeometry[] = [];
   const pillows: BufferGeometry[] = [];
+  // Where each rests, from above, for the shadows under them.
+  const onFloor: Patch[] = [];
+  const onBed: Patch[] = [];
   for (const seat of place.seats) {
     const [x, , z] = seat.eye;
+    onFloor.push({ x, z: z - 0.35, w: 0.95, d: 2.1 });
+    onBed.push(
+      { x, z: z - 0.8, w: 1.03, d: 1.25 },
+      { x, z: z + 0.36, w: 0.66, d: 0.4 }
+    );
     beds.push(
       new RoundedBoxGeometry(0.95, 0.18, 2.1, 4, 0.07).translate(
         x,
@@ -521,6 +664,12 @@ function build(place: Placed) {
         x,
         top + 0.14,
         z - 0.8
+      ),
+      // The rise of legs under the blanket.
+      new RoundedBoxGeometry(0.5, 0.2, 1.1, 5, 0.1).translate(
+        x,
+        top + 0.17,
+        z - 0.82
       )
     );
     pillows.push(
@@ -530,13 +679,39 @@ function build(place: Placed) {
     );
   }
 
+  // The raised deck the dome stands on: boards reaching a little beyond the
+  // dome, and a dark base set back under them.
+  const lift = place.lift ?? 0;
+  const reach = radius + (place.apron ?? 0);
+  const platform: BufferGeometry[] = [];
+  const base: BufferGeometry[] = [];
+  if (lift > 0) {
+    platform.push(
+      new CylinderGeometry(reach, reach, 0.12, 56).translate(0, -0.06, 0)
+    );
+    base.push(
+      new CylinderGeometry(reach - 0.3, reach - 0.3, lift - 0.12, 40).translate(
+        0,
+        -0.12 - (lift - 0.12) / 2,
+        0
+      )
+    );
+  }
+
   return {
     ...dome,
-    deck,
-    beds: merged(beds),
-    blankets: merged(blankets),
-    pillows: merged(pillows),
+    deck: flatUv(deck, radius),
+    platform: platform.length ? merged(platform) : new BufferGeometry(),
+    base: base.length ? merged(base) : new BufferGeometry(),
+    beds: flatUv(merged(beds), radius),
+    blankets: flatUv(merged(blankets), radius),
+    pillows: flatUv(merged(pillows), radius),
     boards: boardsTexture(),
+    floorShade: contactTexture(radius, onFloor, 0.18, 0.55, 0.3),
+    bedShade: contactTexture(radius, onBed, 0.1, 0.5),
+    canvas: weaveTexture(radius, 0.05),
+    linen: weaveTexture(radius, 0.028),
+    knit: weaveTexture(radius, 0.045),
     shine: clothShineTexture(),
     halo: haloTexture(),
   };
@@ -563,6 +738,11 @@ export function Tent({
         if (part instanceof BufferGeometry) part.dispose();
       }
       parts.boards.dispose();
+      parts.floorShade.dispose();
+      parts.bedShade.dispose();
+      parts.canvas.dispose();
+      parts.linen.dispose();
+      parts.knit.dispose();
       parts.shine.dispose();
       parts.halo.dispose();
     },
@@ -641,17 +821,45 @@ export function Tent({
         distance={12}
         decay={2}
       />
-      <mesh geometry={parts.deck}>
+      <mesh geometry={parts.platform}>
         <meshStandardMaterial map={parts.boards} roughness={0.85} />
       </mesh>
+      <mesh geometry={parts.base}>
+        <meshStandardMaterial color={UNDER} roughness={1} />
+      </mesh>
+      <mesh geometry={parts.deck}>
+        <meshStandardMaterial
+          color={FLOOR}
+          map={parts.floorShade}
+          normalMap={parts.canvas}
+          normalScale={WEAVE.floor}
+          roughness={1}
+        />
+      </mesh>
       <mesh geometry={parts.beds}>
-        <meshStandardMaterial color={BED} roughness={1} />
+        <meshStandardMaterial
+          color={BED}
+          map={parts.bedShade}
+          normalMap={parts.linen}
+          normalScale={WEAVE.linen}
+          roughness={1}
+        />
       </mesh>
       <mesh geometry={parts.blankets}>
-        <meshStandardMaterial color={BLANKET} roughness={1} />
+        <meshStandardMaterial
+          color={BLANKET}
+          normalMap={parts.knit}
+          normalScale={WEAVE.knit}
+          roughness={1}
+        />
       </mesh>
       <mesh geometry={parts.pillows}>
-        <meshStandardMaterial color={PILLOW} roughness={1} />
+        <meshStandardMaterial
+          color={PILLOW}
+          normalMap={parts.linen}
+          normalScale={WEAVE.linen}
+          roughness={1}
+        />
       </mesh>
     </group>
   );

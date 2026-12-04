@@ -45,16 +45,18 @@ export function landing(x: number, z: number) {
       p.sides || p.dome
         ? out <= 1
         : Math.abs(lx) <= p.size[0] / 2 && Math.abs(lz) <= p.size[2] / 2;
-    if (under) {
-      // A canopy slopes down from its point to its edge.
+    // The deck round a dome, beyond its edge: boards at the dome's base.
+    const apron =
+      !!p.dome && !!p.apron && !under && out <= 1 + p.apron / (p.size[0] / 2);
+    if (under || apron) {
       // A canopy slopes straight down to its edge; a dome curves down.
-      const rise = p.dome ? Math.sqrt(1 - out * out) : 1 - out;
+      const rise = apron ? 0 : p.dome ? Math.sqrt(1 - out * out) : 1 - out;
       const top = baseHeight(p) + p.size[1] * rise;
       if (top >= height) {
         height = top;
         built = true;
         // The dock and the benches are boards; the rest are roofs.
-        roof = p.kind !== 'dock' && p.kind !== 'bench';
+        roof = !apron && p.kind !== 'dock' && p.kind !== 'bench';
       }
     }
   }

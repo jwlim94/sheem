@@ -57,7 +57,7 @@ function clearance(x: number, z: number) {
     const dx = x - p.x;
     const dz = z - p.z;
     if (p.dome) {
-      d = Math.min(d, Math.hypot(dx, dz) - p.size[0] / 2);
+      d = Math.min(d, Math.hypot(dx, dz) - p.size[0] / 2 - (p.apron ?? 0));
       continue;
     }
     const qx = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) - p.size[0] / 2;
