@@ -25,9 +25,11 @@ const QUERY = new URLSearchParams(location.search);
 const START_SEAT = SEATS.find((v) => v.seat.id === QUERY.get('seat'));
 const START_MODE: CameraMode = START_SEAT
   ? 'seat'
-  : QUERY.get('cam') === 'top' || QUERY.get('cam') === 'fly'
-    ? (QUERY.get('cam') as CameraMode)
-    : 'walk';
+  : QUERY.has('view')
+    ? 'fly'
+    : QUERY.get('cam') === 'top' || QUERY.get('cam') === 'fly'
+      ? (QUERY.get('cam') as CameraMode)
+      : 'walk';
 
 // ?phase=0..1 opens at that time of evening, ?clouds=0..1 with that much
 // cloud, ?rain=0..1 with that much rain.
@@ -184,6 +186,10 @@ export default function RainWorld() {
     },
   });
 
+  const parasol = useControls('파라솔', {
+    light: { label: '불빛', value: 1, min: 0, max: 1, step: 0.01 },
+  });
+
   useControls('좌표', {
     player: monitor(() => fmt(devState.player), { interval: 100 }),
     pointer: monitor(() => fmt(devState.pointer), { interval: 100 }),
@@ -250,6 +256,7 @@ export default function RainWorld() {
         <Greybox
           wireframe={DEV_TOOLS && show.wireframe}
           turf={show.grass}
+          parasolLight={parasol.light}
           onPick={(place) => mode !== 'seat' && setAsking(place)}
         />
         <Rig

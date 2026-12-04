@@ -13,7 +13,7 @@ export const CHARACTER = { height: 1.4, radius: 0.35, standEye: 1.25 };
 
 export const ISLAND = { rx: 27, rz: 23, top: 2.2 };
 export const TRAIL = { rx: 10.5, rz: 9, width: 1.8 };
-export const PLAZA = { x: 0, z: 1, radius: 3.5 };
+export const PLAZA = { x: 0, z: 1, radius: 4.5 };
 /** The dock's walkable strip over the water. */
 export const DOCK = { halfWidth: 1.2, zMin: 18, zMax: 32 };
 
@@ -82,6 +82,7 @@ export type Kind =
   | 'eave'
   | 'bench'
   | 'dock'
+  | 'parasol'
   | 'plaza';
 
 export interface Placed {
@@ -97,6 +98,11 @@ export interface Placed {
   lift?: number;
   /** Absolute base height, for things that are not on the ground (the dock). */
   y?: number;
+  /**
+   * A canopy with this many sides that rises to a point: size[0] is its
+   * width from corner to corner, size[1] its rise.
+   */
+  sides?: number;
   seats: Seat[];
 }
 
@@ -115,6 +121,21 @@ const seat = (
 // (docs/rain-world.md). Sitting eye heights: 0.75 m on the ground, about 1 m
 // on a bench, 1.3 m in the car's seats.
 export const PLACED: Placed[] = [
+  {
+    // The big parasol over the middle of the plaza: the first dry spot on
+    // arriving. Its canopy starts twice a character's height above the
+    // ground, so it stays out of the views from the seats. Not a seat.
+    id: 'parasol',
+    kind: 'parasol',
+    label: '큰 파라솔',
+    x: PLAZA.x,
+    z: PLAZA.z,
+    facing: 0,
+    size: [7, 1.2, 7],
+    lift: 3,
+    sides: 8,
+    seats: [],
+  },
   {
     // West: looks at the sunset over the sea.
     id: 'tent',

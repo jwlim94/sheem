@@ -45,7 +45,14 @@ function clearance(x: number, z: number) {
   }
   // Under the tent, the car, the cabin and its eave.
   for (const p of PLACED) {
-    if (p.kind === 'plaza' || p.kind === 'dock' || p.kind === 'bench') continue;
+    // The parasol stands on the plaza, which is already bare.
+    if (
+      p.sides ||
+      p.kind === 'plaza' ||
+      p.kind === 'dock' ||
+      p.kind === 'bench'
+    )
+      continue;
     const a = (-p.facing * Math.PI) / 180;
     const dx = x - p.x;
     const dz = z - p.z;

@@ -39,6 +39,16 @@ interface Props {
  * the map from above, and a seat's own eye point (the viewpoint principle in
  * docs/rain-world.md: the real place, eye height and posture).
  */
+// ?view=x,y,z,bearing,pitch (metres and degrees) opens free flight at that
+// spot looking that way, so any view can be linked to or screenshotted.
+const START_VIEW = (() => {
+  const v = new URLSearchParams(location.search)
+    .get('view')
+    ?.split(',')
+    .map(Number);
+  return v && v.length === 5 && v.every(Number.isFinite) ? v : null;
+})();
+
 export function Rig({ mode, seatId, fov, onNear, onEnter, onLeave }: Props) {
   const { camera, gl } = useThree();
   const body = useRef<Group>(null);
@@ -50,6 +60,7 @@ export function Rig({ mode, seatId, fov, onNear, onEnter, onLeave }: Props) {
     top: [0, 80, 0] as [number, number, number],
     near: null as Placed | null,
     heading: 0,
+    viewed: false,
   });
   const live = useRef({ mode, onNear, onEnter, onLeave });
   useEffect(() => {
@@ -66,7 +77,14 @@ export function Rig({ mode, seatId, fov, onNear, onEnter, onLeave }: Props) {
       st.yaw = seat.bearing * RAD;
       st.pitch = seat.seat.pitch * RAD;
     } else if (mode === 'fly') {
-      st.flyPos = [camera.position.x, camera.position.y, camera.position.z];
+      if (START_VIEW && !st.viewed) {
+        st.viewed = true;
+        st.flyPos = [START_VIEW[0], START_VIEW[1], START_VIEW[2]];
+        st.yaw = START_VIEW[3] * RAD;
+        st.pitch = START_VIEW[4] * RAD;
+      } else {
+        st.flyPos = [camera.position.x, camera.position.y, camera.position.z];
+      }
     } else if (mode === 'walk') {
       st.pitch = -0.25;
     }

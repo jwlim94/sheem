@@ -31,8 +31,21 @@ export function landing(x: number, z: number) {
     const dz = z - p.z;
     const lx = dx * Math.cos(a) - dz * Math.sin(a);
     const lz = dx * Math.sin(a) + dz * Math.cos(a);
-    if (Math.abs(lx) <= p.size[0] / 2 && Math.abs(lz) <= p.size[2] / 2) {
-      const top = baseHeight(p) + p.size[1];
+    // How far out the spot is, 1 at the edge, for a canopy with sides.
+    let out = 0;
+    if (p.sides) {
+      const step = (Math.PI * 2) / p.sides;
+      const turn = ((Math.atan2(lz, lx) % step) + step) % step;
+      const edge =
+        ((p.size[0] / 2) * Math.cos(step / 2)) / Math.cos(turn - step / 2);
+      out = Math.hypot(lx, lz) / edge;
+    }
+    const under = p.sides
+      ? out <= 1
+      : Math.abs(lx) <= p.size[0] / 2 && Math.abs(lz) <= p.size[2] / 2;
+    if (under) {
+      // A canopy slopes down from its point to its edge.
+      const top = baseHeight(p) + p.size[1] * (1 - out);
       if (top >= height) {
         height = top;
         built = true;
