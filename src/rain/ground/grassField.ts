@@ -22,9 +22,10 @@ const smooth = (t: number) => {
  * Distance in metres from (x, z) to the nearest bare ground (a path, the
  * plaza, something standing on the ground): positive on the lawn, negative on
  * the bare ground. A distance rather than a yes or no, so that the lawn's edge
- * can be drawn as a smooth line.
+ * can be drawn as a smooth line. `wide` is how much further the bare ground
+ * round a built floor reaches here.
  */
-function clearance(x: number, z: number) {
+function clearance(x: number, z: number, wide: number) {
   // The trail loop.
   const e = Math.hypot(x / TRAIL.rx, z / TRAIL.rz);
   const r = Math.hypot(x, z);
@@ -65,7 +66,10 @@ function clearance(x: number, z: number) {
     d = Math.min(
       d,
       Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) +
-        Math.min(Math.max(qx, qz), 0)
+        Math.min(Math.max(qx, qz), 0) -
+        // Something built out over the beach clears the thin grass there
+        // for some way round, or a sliver of it is left at its foot.
+        (p.floor ? wide : 0)
     );
   }
   for (const t of TREES) {
@@ -74,6 +78,8 @@ function clearance(x: number, z: number) {
   return d;
 }
 
+/** How far round a footing on the beach the thin grass is cleared, metres. */
+const FOOT = 1.5;
 /** Over this many metres in from its edge the lawn comes up to full height. */
 const EDGE = 0.25;
 
@@ -87,5 +93,8 @@ export function grassCover(x: number, z: number) {
   // The beach is sand; grass starts partway up it.
   const land = smooth((h - ISLAND.top * 0.5) / (ISLAND.top * 0.4));
   if (land <= 0) return 0;
-  return Math.min(land, sat(0.5 + clearance(x, z) / (2 * EDGE)));
+  return Math.min(
+    land,
+    sat(0.5 + clearance(x, z, FOOT * (1 - land)) / (2 * EDGE))
+  );
 }

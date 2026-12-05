@@ -2,8 +2,10 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Group, MathUtils } from 'three';
 import {
+  blocked,
   CHARACTER,
   DOCK,
+  floorHeight,
   groundHeight,
   MAP_SIZE,
   PLACED,
@@ -17,6 +19,8 @@ export type CameraMode = 'walk' | 'fly' | 'top' | 'seat';
 const RAD = Math.PI / 180;
 const HALF = MAP_SIZE / 2 - 2;
 const ENTERABLE = PLACED.filter((p) => p.seats.length);
+/** The highest step a walker takes in stride, metres. */
+const STEP = 0.35;
 /** How close to a place's edge the player must be to enter it. */
 const REACH = 2.5;
 const onDock = (x: number, z: number) =>
@@ -166,16 +170,34 @@ export function Rig({ mode, seatId, fov, onNear, onEnter, onLeave }: Props) {
         const speed = fast ? 9 : 3.5;
         const nx = MathUtils.clamp(p.x + dx * speed * dt, -HALF, HALF);
         const nz = MathUtils.clamp(p.z + dz * speed * dt, -HALF, HALF);
-        // The sea is not walkable; the dock is.
-        if (onDock(nx, nz) || groundHeight(nx, nz) > -0.15) {
+        // The sea is not walkable; the dock is. Walls and posts stop a
+        // walker, who then slides along them if the way is partly open.
+        // Someone who is somehow inside one already may walk out.
+        const stuck = blocked(p.x, p.z);
+        // A ledge too high to step up is a wall too: the side of the
+        // cabin's footing, where the beach falls away under its floor.
+        const stands = (x: number, z: number) =>
+          Math.max(
+            groundHeight(x, z),
+            onDock(x, z) ? 0.6 : -Infinity,
+            floorHeight(x, z)
+          );
+        const here = stands(p.x, p.z);
+        const open = (x: number, z: number) =>
+          (onDock(x, z) || groundHeight(x, z) > -0.15) &&
+          (stuck || !blocked(x, z)) &&
+          stands(x, z) - here <= STEP;
+        if (open(nx, nz)) {
           p.x = nx;
           p.z = nz;
-        }
+        } else if (open(nx, p.z)) p.x = nx;
+        else if (open(p.x, nz)) p.z = nz;
         st.heading = Math.atan2(dx, -dz);
       }
       p.y = Math.max(
         groundHeight(p.x, p.z),
-        onDock(p.x, p.z) ? 0.6 : -Infinity
+        onDock(p.x, p.z) ? 0.6 : -Infinity,
+        floorHeight(p.x, p.z)
       );
       const cp = Math.cos(st.pitch);
       const dist = 6;

@@ -22,6 +22,7 @@ import {
 import { devState } from './dev/devState';
 import { createLawn, PILE_LAYERS, turfShown } from './ground/turf';
 import { Bench } from './places/Bench';
+import { Cabin } from './places/Cabin';
 import { ShadeTree } from './places/ShadeTree';
 import { Parasol } from './places/Parasol';
 import { Tent } from './places/Tent';
@@ -198,7 +199,11 @@ export function Greybox({
         <meshStandardMaterial color={COLORS.plaza} />
       </mesh>
       {PLACED.filter(
-        (p) => p.kind !== 'parasol' && p.kind !== 'tent' && p.kind !== 'bench'
+        (p) =>
+          p.kind !== 'parasol' &&
+          p.kind !== 'tent' &&
+          p.kind !== 'bench' &&
+          p.kind !== 'cabin'
       ).map((p) => (
         <mesh
           key={p.id}
@@ -226,6 +231,11 @@ export function Greybox({
       <Suspense fallback={null}>
         {PLACED.filter((p) => p.kind === 'bench').map((p) => (
           <Bench key={p.id} place={p} onPick={onPick} />
+        ))}
+      </Suspense>
+      <Suspense fallback={null}>
+        {PLACED.filter((p) => p.kind === 'cabin').map((p) => (
+          <Cabin key={p.id} place={p} onPick={onPick} />
         ))}
       </Suspense>
       <Suspense fallback={null}>

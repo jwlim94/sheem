@@ -36,6 +36,8 @@ export interface Canopy {
   top: Float32Array;
 }
 
+/** Below this height the bare ground is sand, metres above the sea. */
+const SAND_TOP = 2.02;
 /** How many leaves over a cell shut the rain out of it altogether. */
 const CLOSED = 10;
 
@@ -102,7 +104,13 @@ export function landing(x: number, z: number) {
     if (under || apron) {
       // A canopy slopes straight down to its edge; a dome curves down.
       const rise = apron ? 0 : p.dome ? Math.sqrt(1 - out * out) : 1 - out;
-      const top = baseHeight(p) + p.size[1] * rise;
+      // A gabled roof slopes from its ridge down to its two long edges.
+      const top =
+        baseHeight(p) +
+        (p.gable === undefined
+          ? p.size[1] * rise
+          : p.gable +
+            (p.size[1] - p.gable) * (1 - Math.abs(lz) / (p.size[2] / 2)));
       if (top >= height) {
         height = top;
         built = true;
@@ -113,15 +121,26 @@ export function landing(x: number, z: number) {
   }
   // Leaves above everything else there: the drop ends on them, unseen.
   const leaves = leavesOver(x, z);
-  if (leaves > height) return { height: leaves, roof: false, lawn: 0, leaves };
+  if (leaves > height)
+    return { height: leaves, roof: false, lawn: 0, soft: 0, leaves };
   // How much of the spot is lawn; a drop there lands on top of the pile.
   const lawn = built ? 0 : grassCover(x, z) >= 0.5 ? 1 : 0;
-  return { height: height + lawn * PILE_HEIGHT * 0.8, roof, lawn, leaves: 0 };
+  // Sand swallows a drop as the lawn does: the beach, which is the bare
+  // slope between the island's flat top and the water (ground/turf.ts).
+  const sand = !built && !lawn && height > 0.02 && height < SAND_TOP ? 1 : 0;
+  return {
+    height: height + lawn * PILE_HEIGHT * 0.8,
+    roof,
+    lawn,
+    soft: Math.max(lawn, sand),
+    leaves: 0,
+  };
 }
 
 /**
  * `landing` over the whole map as a texture. Red: the height, 0..1 =
- * 0..STOP_MAX metres. Green: 1 on the lawn. Blue: 1 on a roof. Alpha: 0
+ * 0..STOP_MAX metres. Green: 1 on soft ground, the lawn and the sand, which
+ * swallow a drop. Blue: 1 on a roof. Alpha: 0
  * where the drop ends on leaves and makes no splash, 1 elsewhere.
  */
 export function landingMap() {
@@ -148,7 +167,7 @@ export function fillLandingMap(t: DataTexture) {
       const at = landing(x, z);
       const k = (j * CELLS + i) * 4;
       data[k] = Math.round((Math.min(STOP_MAX, at.height) / STOP_MAX) * 255);
-      data[k + 1] = at.lawn * 255;
+      data[k + 1] = at.soft * 255;
       data[k + 2] = at.roof ? 255 : 0;
       data[k + 3] = at.leaves > 0 ? 0 : 255;
     }

@@ -107,6 +107,23 @@ export interface Placed {
   dome?: boolean;
   /** A deck under it that reaches this far out beyond its edge, metres. */
   apron?: number;
+  /**
+   * A roof with a ridge along its width: this high at its two long edges,
+   * size[1] at the ridge, metres.
+   */
+  gable?: number;
+  /**
+   * What of it cannot be walked through, in its own frame (x right, z
+   * back): walls as half its width and half its depth about its middle,
+   * and posts as [x, z, radius].
+   */
+  walls?: [number, number];
+  posts?: [number, number, number][];
+  /**
+   * A floor to stand on: half its width, half its depth, and its height
+   * above the place's base.
+   */
+  floor?: [number, number, number];
   seats: Seat[];
 }
 
@@ -178,30 +195,66 @@ export const PLACED: Placed[] = [
     ],
   },
   {
+    // The cabin on the east side: an old house under a tin roof whose
+    // eaves come far out on both long sides (places/Cabin.tsx). Nobody goes
+    // in. One stands under the east eave, toward the sea and the moonrise,
+    // or under the west one, toward the plaza and the last of the sunset.
+    // Its size is the roof's, from the ground to its ridge.
     id: 'cabin',
     kind: 'cabin',
     label: '오두막',
-    x: 14,
-    z: -3,
+    x: 16.4,
+    z: 0,
     facing: 90,
-    size: [9, 3.2, 6],
-    seats: [],
-  },
-  {
-    // The tin eave over the cabin's east (sea) side: the moonrise side.
-    id: 'cabin-eave',
-    kind: 'eave',
-    label: '함석 처마',
-    x: 18.75,
-    z: -3,
-    facing: 90,
-    size: [9.6, 0.15, 3.5],
-    lift: 2.7,
+    size: [12.5, 4.8, 9.9],
+    gable: 2.45,
+    // From the model, at the size it is set at (places/Cabin.tsx).
+    walls: [4.62, 2.63],
+    // Four along each eave, and one in the middle of each end.
+    posts: [
+      ...[-5.82, -1.98, 1.98, 5.8].flatMap((x) =>
+        [-4.2, 4.24].map((z): [number, number, number] => [x, z, 0.16])
+      ),
+      [-5.81, 0, 0.16],
+      [5.83, 0, 0.16],
+    ],
+    floor: [6, 4.54, 0.06],
+    // They stand midway between the posts, which are 2 m and 5.7 m either
+    // side of the middle, and back from the edge, to see the water come
+    // off it.
     seats: [
-      seat('eave-left', '처마 밑 왼쪽', [-2.4, -1.7, 0.6]),
-      seat('eave-middle', '처마 밑 가운데', [0, -1.7, 0.6]),
-      seat('eave-right', '처마 밑 오른쪽', [2.4, -1.7, 0.6]),
-      seat('eave-stand', '처마 밑 서기', [3.8, -1.45, 0], 'stand'),
+      seat(
+        'eave-east-left',
+        '동쪽 처마 밑 왼쪽',
+        [-3.86, 1.31, -3],
+        'stand',
+        0,
+        4
+      ),
+      seat(
+        'eave-east-right',
+        '동쪽 처마 밑 오른쪽',
+        [3.86, 1.31, -3],
+        'stand',
+        0,
+        4
+      ),
+      seat(
+        'eave-west-left',
+        '서쪽 처마 밑 왼쪽',
+        [3.86, 1.31, 3],
+        'stand',
+        180,
+        4
+      ),
+      seat(
+        'eave-west-right',
+        '서쪽 처마 밑 오른쪽',
+        [-3.86, 1.31, 3],
+        'stand',
+        180,
+        4
+      ),
     ],
   },
   {
@@ -313,3 +366,43 @@ export const GROVE = {
 export const TREES: { x: number; z: number; s: number }[] = [
   { x: TREE.x, z: TREE.z, s: 1.2 },
 ];
+
+/** Where (x, z) is in a place's own frame: x right, z back. */
+function within(p: Placed, x: number, z: number): [number, number] {
+  const a = (-p.facing * Math.PI) / 180;
+  const dx = x - p.x;
+  const dz = z - p.z;
+  return [
+    dx * Math.cos(a) - dz * Math.sin(a),
+    dx * Math.sin(a) + dz * Math.cos(a),
+  ];
+}
+
+/** Whether a walker of the given girth at (x, z) would be inside something solid. */
+export function blocked(x: number, z: number, girth = 0.3): boolean {
+  for (const p of PLACED) {
+    if (!p.walls && !p.posts) continue;
+    const [lx, lz] = within(p, x, z);
+    if (
+      p.walls &&
+      Math.abs(lx) < p.walls[0] + girth &&
+      Math.abs(lz) < p.walls[1] + girth
+    )
+      return true;
+    for (const [px, pz, r] of p.posts ?? [])
+      if (Math.hypot(lx - px, lz - pz) < r + girth) return true;
+  }
+  return false;
+}
+
+/** The height of a floor over (x, z) to stand on, or -Infinity where there is none. */
+export function floorHeight(x: number, z: number): number {
+  let top = -Infinity;
+  for (const p of PLACED) {
+    if (!p.floor) continue;
+    const [lx, lz] = within(p, x, z);
+    if (Math.abs(lx) <= p.floor[0] && Math.abs(lz) <= p.floor[1])
+      top = Math.max(top, baseHeight(p) + p.floor[2]);
+  }
+  return top;
+}
