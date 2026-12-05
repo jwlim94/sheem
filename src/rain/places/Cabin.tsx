@@ -102,7 +102,15 @@ ${shader.fragmentShader}`
         '#include <color_fragment>',
         `#include <color_fragment>
         // The roof's top: facing up, and above the height of a head.
-        cabinWet = uWet * smoothstep(0.15, 0.4, vCabinUp) * smoothstep(1.7, 2.1, vCabinAt.y - uFloor);
+        float cabinRoof = smoothstep(0.15, 0.4, vCabinUp) * smoothstep(1.7, 2.1, vCabinAt.y - uFloor);
+        // The tin in its picture is a blue-grey, and the evening's blue
+        // light turns that to a heavy navy that sits apart from the pale
+        // tent and parasol. So most of its blue is taken out: it is old
+        // zinc, a pale warm grey that takes the colour of the sky it is
+        // under, with a little of the paint and rust still showing.
+        float cabinGrey = dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2));
+        diffuseColor.rgb = mix(diffuseColor.rgb, cabinGrey * vec3(2.5, 2.15, 1.7), 0.85 * cabinRoof);
+        cabinWet = uWet * cabinRoof;
         // Water runs down the furrows in streaks: each furrow has its own
         // pace, and a pulse of water passes down it now and then.
         vec2 flat_ = vCabinAt.xz - uMiddle;
@@ -127,49 +135,151 @@ ${shader.fragmentShader}`
         totalEmissiveRadiance += cabinSky * cabinWet * (0.02 + 0.22 * slant) * (1.0 + 0.6 * cabinRun);`
       );
   };
-  material.customProgramCacheKey = () => 'rain-cabin-v1';
+  material.customProgramCacheKey = () => 'rain-cabin-v3';
 }
 
 /**
- * A paper door lit from behind: pale paper between dark wooden bars, one
- * tile of it, to repeat along the rooms' sides. What shows in the open
- * doorways is then a shut sliding door with a lamp on inside.
+ * A paper door lit from behind, one tile of it, to repeat along the rooms'
+ * sides: what shows in the open doorways is then a shut sliding door with a
+ * lamp on inside. Two pictures of the same door. `face` is what it is made
+ * of, old grey-brown wood like the walls round it and paper gone a little
+ * yellow, which the evening lights like everything else. `glow` is the
+ * lamp coming through: the paper only, uneven, and none through the wood.
  */
-function paperDoorTexture() {
-  const size = 256;
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const ctx = c.getContext('2d')!;
-  // Brighter toward the middle of each tile, where the lamp is nearest.
-  const glow = ctx.createRadialGradient(128, 128, 20, 128, 128, 190);
-  glow.addColorStop(0, '#fff3d6');
-  glow.addColorStop(1, '#c9a873');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, size, size);
-  ctx.fillStyle = '#2b2119';
-  // The frame, then the thin bars: four panes across, five up.
-  for (const [n, thick] of [
-    [1, 18],
-    [4, 6],
-  ]) {
-    for (let i = 0; i <= n; i++) {
-      const at = Math.round((i / n) * size - thick / 2);
-      ctx.fillRect(at, 0, thick, size);
-    }
-  }
-  for (let i = 0; i <= 5; i++)
-    ctx.fillRect(
+function paperDoorTextures() {
+  const size = 512;
+  const canvas = () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    return c;
+  };
+  const face = canvas();
+  const glow = canvas();
+  const f = face.getContext('2d')!;
+  const g = glow.getContext('2d')!;
+  // The same every time it is drawn.
+  let seed = 7;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+
+  // Paper: pale, mottled, with a few long fibres in it.
+  f.fillStyle = '#cfc4ad';
+  f.fillRect(0, 0, size, size);
+  for (let i = 0; i < 260; i++) {
+    f.fillStyle = `rgba(${rnd() < 0.5 ? '120,100,70' : '255,250,235'},${0.03 + rnd() * 0.05})`;
+    const r = 6 + rnd() * 40;
+    f.beginPath();
+    f.ellipse(
+      rnd() * size,
+      rnd() * size,
+      r,
+      r * (0.4 + rnd() * 0.6),
+      rnd() * 3,
       0,
-      Math.round((i / 5) * size - (i % 5 ? 3 : 9)),
-      size,
-      i % 5 ? 6 : 18
+      7
     );
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  t.wrapS = t.wrapT = RepeatWrapping;
-  // A leaf of the door every 1.1 m along the house, one to its height.
-  t.repeat.set(ROOM[0] / 1.1, 1);
-  return t;
+    f.fill();
+  }
+  f.strokeStyle = 'rgba(110,95,70,0.14)';
+  f.lineWidth = 1;
+  for (let i = 0; i < 90; i++) {
+    const x = rnd() * size;
+    const y = rnd() * size;
+    const a = rnd() * 6.28;
+    f.beginPath();
+    f.moveTo(x, y);
+    f.lineTo(
+      x + Math.cos(a) * (8 + rnd() * 26),
+      y + Math.sin(a) * (8 + rnd() * 26)
+    );
+    f.stroke();
+  }
+  // The lamp through it: brightest in the middle of the tile, patchy.
+  const lamp = g.createRadialGradient(
+    size / 2,
+    size * 0.55,
+    30,
+    size / 2,
+    size * 0.55,
+    size * 0.75
+  );
+  lamp.addColorStop(0, '#ffffff');
+  lamp.addColorStop(1, '#8a7a62');
+  g.fillStyle = lamp;
+  g.fillRect(0, 0, size, size);
+  for (let i = 0; i < 160; i++) {
+    g.fillStyle = `rgba(0,0,0,${0.03 + rnd() * 0.06})`;
+    const r = 8 + rnd() * 46;
+    g.beginPath();
+    g.ellipse(
+      rnd() * size,
+      rnd() * size,
+      r,
+      r * (0.4 + rnd() * 0.6),
+      rnd() * 3,
+      0,
+      7
+    );
+    g.fill();
+  }
+
+  // The woodwork: a frame round the leaf and thin bars across it, four
+  // panes across and five up. Weathered like the boards of the walls: no
+  // two bars quite the same grey-brown, with grain along each.
+  const wood = (x: number, y: number, w: number, h: number) => {
+    const tone = 0.82 + rnd() * 0.36;
+    f.fillStyle = `rgb(${Math.round(84 * tone)},${Math.round(70 * tone)},${Math.round(58 * tone)})`;
+    f.fillRect(x, y, w, h);
+    const upright = h > w;
+    for (let i = 0; i < (upright ? w : h) * 1.4; i++) {
+      f.fillStyle = `rgba(${rnd() < 0.55 ? '30,22,16' : '170,150,128'},${0.08 + rnd() * 0.16})`;
+      const across = rnd() * (upright ? w : h);
+      const along = rnd() * (upright ? h : w);
+      const run = 20 + rnd() * 120;
+      if (upright) f.fillRect(x + across, y + along, 1, run);
+      else f.fillRect(x + along, y + across, run, 1);
+    }
+    // A worn, paler edge on one side and a shadowed one on the other, so
+    // it stands a little proud of the paper.
+    f.fillStyle = 'rgba(210,195,170,0.2)';
+    if (upright) f.fillRect(x, y, 1.5, h);
+    else f.fillRect(x, y, w, 1.5);
+    f.fillStyle = 'rgba(0,0,0,0.3)';
+    if (upright) f.fillRect(x + w - 1.5, y, 1.5, h);
+    else f.fillRect(x, y + h - 1.5, w, 1.5);
+    // The paper next to it is in its shade.
+    f.fillStyle = 'rgba(40,30,20,0.16)';
+    if (upright) f.fillRect(x + w, y, 4, h);
+    else f.fillRect(x, y + h, w, 4);
+    // No light comes through wood.
+    g.fillStyle = '#000';
+    g.fillRect(x, y, w, h);
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    if (upright) g.fillRect(x - 3, y, w + 6, h);
+    else g.fillRect(x, y - 3, w, h + 6);
+  };
+  const thin = 11;
+  const thick = 34;
+  for (let i = 1; i < 5; i++)
+    wood(0, Math.round((i / 5) * size - thin / 2), size, thin);
+  for (let i = 1; i < 4; i++)
+    wood(Math.round((i / 4) * size - thin / 2), 0, thin, size);
+  // The frame is drawn half on each side of the tile's edges, so that the
+  // tiles join into one stile between two leaves.
+  for (const at of [-thick / 2, size - thick / 2]) wood(0, at, size, thick);
+  for (const at of [-thick / 2, size - thick / 2]) wood(at, 0, thick, size);
+
+  return [face, glow].map((c) => {
+    const t = new CanvasTexture(c);
+    t.colorSpace = SRGBColorSpace;
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.anisotropy = 8;
+    // A leaf of the door every 1.1 m along the house, one to its height.
+    t.repeat.set(ROOM[0] / 1.1, 1);
+    return t;
+  }) as [CanvasTexture, CanvasTexture];
 }
 
 /** The cabin at its place. */
@@ -202,12 +312,18 @@ export function Cabin({
     return { geometry: mesh.geometry, material, rest };
   }, [scene, place]);
   useEffect(() => () => material.dispose(), [material]);
-  const paper = useMemo(() => paperDoorTexture(), []);
+  const [paperFace, paperGlow] = useMemo(() => paperDoorTextures(), []);
   const lampColor = useMemo(
-    () => new Color(LAMP).multiplyScalar(0.12 + 0.6 * light),
+    () => new Color(LAMP).multiplyScalar(0.06 + 0.62 * light),
     [light]
   );
-  useEffect(() => () => paper.dispose(), [paper]);
+  useEffect(
+    () => () => {
+      paperFace.dispose();
+      paperGlow.dispose();
+    },
+    [paperFace, paperGlow]
+  );
   // The top of the floor, in the world.
   const floor = baseHeight(place) + CABIN_FLOOR;
   return (
@@ -239,7 +355,12 @@ export function Cabin({
           keeps the eye from seeing straight through the house. */}
       <mesh position-y={ROOM[1] / 2 + 0.02}>
         <boxGeometry args={ROOM} />
-        <meshBasicMaterial color={lampColor} map={paper} />
+        <meshStandardMaterial
+          map={paperFace}
+          emissiveMap={paperGlow}
+          emissive={lampColor}
+          roughness={0.92}
+        />
       </mesh>
       {/* What comes through the two paper doors: a warm pool on the floor
           and the posts under each eave, fading before the eave's edge. */}
