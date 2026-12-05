@@ -16,8 +16,59 @@ import { PILE_HEIGHT } from '../ground/turf';
 // eave dry; the kind of surface decides how a drop lands (Rain.tsx).
 
 /** The tallest height the map can store, metres. */
-export const STOP_MAX = 8;
+export const STOP_MAX = 11;
 const CELLS = 320; // 0.25 m per cell
+
+/**
+ * The leaves of a tree, seen from above: a square grid of cells over the
+ * crown. The tree hands this over once its leaves are hung (ShadeTree.tsx).
+ */
+export interface Canopy {
+  /** The middle of the grid on the map. */
+  x: number;
+  z: number;
+  /** How wide one cell is, metres, and how many cells there are a side. */
+  cell: number;
+  cells: number;
+  /** Leaves over each cell. */
+  count: Uint16Array;
+  /** The height of the highest leaf over each cell, metres above the sea. */
+  top: Float32Array;
+}
+
+/** How many leaves over a cell shut the rain out of it altogether. */
+const CLOSED = 10;
+
+let canopy: Canopy | null = null;
+const watchers = new Set<() => void>();
+
+/** Sets, or with null takes away, the leaves that keep rain off the map. */
+export function setCanopy(next: Canopy | null) {
+  canopy = next;
+  watchers.forEach((tell) => tell());
+}
+
+/** Calls back whenever the leaves change. Returns how to stop. */
+export function watchCanopy(tell: () => void) {
+  watchers.add(tell);
+  return () => void watchers.delete(tell);
+}
+
+/**
+ * The height of the leaves a drop at (x, z) meets, or 0 where it falls
+ * through. Thick leaves stop it all; where they are thin, some spots let
+ * the rain through and some do not, the same spots every time.
+ */
+function leavesOver(x: number, z: number) {
+  if (!canopy) return 0;
+  const half = (canopy.cells * canopy.cell) / 2;
+  const i = Math.floor((x - canopy.x + half) / canopy.cell);
+  const j = Math.floor((z - canopy.z + half) / canopy.cell);
+  if (i < 0 || j < 0 || i >= canopy.cells || j >= canopy.cells) return 0;
+  const k = j * canopy.cells + i;
+  const luck = Math.abs(Math.sin(i * 127.1 + j * 311.7) * 43758.5453) % 1;
+  return canopy.count[k] >= CLOSED * (0.15 + 0.85 * luck) ? canopy.top[k] : 0;
+}
 
 /** What a drop falling at (x, z) lands on. */
 export function landing(x: number, z: number) {
@@ -60,17 +111,36 @@ export function landing(x: number, z: number) {
       }
     }
   }
+  // Leaves above everything else there: the drop ends on them, unseen.
+  const leaves = leavesOver(x, z);
+  if (leaves > height) return { height: leaves, roof: false, lawn: 0, leaves };
   // How much of the spot is lawn; a drop there lands on top of the pile.
   const lawn = built ? 0 : grassCover(x, z) >= 0.5 ? 1 : 0;
-  return { height: height + lawn * PILE_HEIGHT * 0.8, roof, lawn };
+  return { height: height + lawn * PILE_HEIGHT * 0.8, roof, lawn, leaves: 0 };
 }
 
 /**
  * `landing` over the whole map as a texture. Red: the height, 0..1 =
- * 0..STOP_MAX metres. Green: 1 on the lawn. Blue: 1 on a roof.
+ * 0..STOP_MAX metres. Green: 1 on the lawn. Blue: 1 on a roof. Alpha: 0
+ * where the drop ends on leaves and makes no splash, 1 elsewhere.
  */
 export function landingMap() {
-  const data = new Uint8Array(CELLS * CELLS * 4);
+  const t = new DataTexture(
+    new Uint8Array(CELLS * CELLS * 4),
+    CELLS,
+    CELLS,
+    RGBAFormat,
+    UnsignedByteType
+  );
+  t.magFilter = t.minFilter = LinearFilter;
+  t.wrapS = t.wrapT = ClampToEdgeWrapping;
+  fillLandingMap(t);
+  return t;
+}
+
+/** Works the map out again, after the leaves have changed. */
+export function fillLandingMap(t: DataTexture) {
+  const data = t.image.data as Uint8Array;
   for (let j = 0; j < CELLS; j++) {
     for (let i = 0; i < CELLS; i++) {
       const x = ((i + 0.5) / CELLS - 0.5) * MAP_SIZE;
@@ -80,12 +150,8 @@ export function landingMap() {
       data[k] = Math.round((Math.min(STOP_MAX, at.height) / STOP_MAX) * 255);
       data[k + 1] = at.lawn * 255;
       data[k + 2] = at.roof ? 255 : 0;
-      data[k + 3] = 255;
+      data[k + 3] = at.leaves > 0 ? 0 : 255;
     }
   }
-  const t = new DataTexture(data, CELLS, CELLS, RGBAFormat, UnsignedByteType);
-  t.magFilter = t.minFilter = LinearFilter;
-  t.wrapS = t.wrapT = ClampToEdgeWrapping;
   t.needsUpdate = true;
-  return t;
 }

@@ -26,6 +26,10 @@ import { ShadeTree } from './places/ShadeTree';
 import { Parasol } from './places/Parasol';
 import { Tent } from './places/Tent';
 
+// ?tree=0 opens the world without the shade tree, to tell whether a fault
+// in drawing comes from it.
+const NO_TREE = new URLSearchParams(location.search).get('tree') === '0';
+
 // Step 2 of the production order (docs/rain-world.md): the whole camp as
 // boxes and planes at their real sizes, before any model is generated.
 
@@ -225,7 +229,7 @@ export function Greybox({
         ))}
       </Suspense>
       <Suspense fallback={null}>
-        <ShadeTree shape="dome" x={TREE.x} z={TREE.z} />
+        {!NO_TREE && <ShadeTree shape="dome" x={TREE.x} z={TREE.z} />}
       </Suspense>
     </group>
   );

@@ -32,7 +32,7 @@ const START_MODE: CameraMode = START_SEAT
       : 'walk';
 
 // ?phase=0..1 opens at that time of evening, ?clouds=0..1 with that much
-// cloud, ?rain=0..1 with that much rain.
+// cloud, ?rain=0..1 with that much rain, ?wind=0..1 with that much wind.
 const unit = (key: string, fallback: number) =>
   QUERY.has(key)
     ? Math.min(1, Math.max(0, Number(QUERY.get(key)) || 0))
@@ -179,7 +179,7 @@ export default function RainWorld() {
     },
     wind: {
       label: '바람',
-      value: ATMOSPHERE_DEFAULTS.wind,
+      value: unit('wind', ATMOSPHERE_DEFAULTS.wind),
       min: 0,
       max: 1,
       step: 0.01,

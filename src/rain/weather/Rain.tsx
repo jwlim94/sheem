@@ -14,7 +14,9 @@ import {
 } from 'three';
 import { MAP_SIZE } from '../layout';
 import { skyUniforms } from '../atmosphere/skyState';
-import { landingMap, STOP_MAX } from './cover';
+import { fillLandingMap, landingMap, STOP_MAX, watchCanopy } from './cover';
+import { viewScale } from './view';
+import { stepWet } from './wet';
 import { setWind, windUniform } from './wind';
 
 // The rain itself, in three parts. Far rain is a veil: fine, faint lines too
@@ -203,7 +205,8 @@ void main() {
   vec3 at = vec3(xz.x, ground + size * 0.5, xz.y);
   float dist = distance(cameraPosition, at);
 
-  vAlpha = smoothstep(24.0, 13.0, dist) * smoothstep(0.3, 1.2, dist);
+  // A drop that ends on leaves makes no splash to see.
+  vAlpha = smoothstep(24.0, 13.0, dist) * smoothstep(0.3, 1.2, dist) * step(0.5, land.a);
   // Most drops on the lawn leave nothing to see.
   vAlpha *= mix(1.0, 0.5 * step(0.6, vSeed), vLawn);
   gl_PointSize = max(2.0, size * uScale / dist);
@@ -262,7 +265,7 @@ void main() {
 const rainUniforms = {
   uWind: windUniform,
   /** Pixels per metre at a distance of one metre, to size the splashes. */
-  uScale: { value: 1 },
+  uScale: viewScale,
 };
 
 /** A small seeded generator, so the rain is the same on every load. */
@@ -395,7 +398,11 @@ export function Rain({ amount, wind }: Props) {
 
   useEffect(() => setWind(wind), [wind]);
 
-  useFrame(({ camera, gl }) => {
+  // The tree's leaves arrive after the map is first drawn, and can change.
+  useEffect(() => watchCanopy(() => fillLandingMap(made.stop)), [made]);
+
+  useFrame(({ camera, gl }, delta) => {
+    stepWet(amount, delta);
     const fov = (camera as PerspectiveCamera).fov ?? 55;
     rainUniforms.uScale.value =
       gl.domElement.height / (2 * Math.tan((fov * Math.PI) / 360));
