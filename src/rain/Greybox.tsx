@@ -112,6 +112,7 @@ export function Greybox({
   turf,
   parasolLight,
   tentLight,
+  cabinLight,
   onPick,
 }: {
   wireframe: boolean;
@@ -121,6 +122,8 @@ export function Greybox({
   parasolLight: number;
   /** How bright the tent's lamps are, 0 to 1. */
   tentLight: number;
+  /** How bright the lamp inside the cabin is, 0 to 1. */
+  cabinLight: number;
   /** A place that can be entered was clicked. */
   onPick: (place: Placed) => void;
 }) {
@@ -235,7 +238,7 @@ export function Greybox({
       </Suspense>
       <Suspense fallback={null}>
         {PLACED.filter((p) => p.kind === 'cabin').map((p) => (
-          <Cabin key={p.id} place={p} onPick={onPick} />
+          <Cabin key={p.id} place={p} light={cabinLight} onPick={onPick} />
         ))}
       </Suspense>
       <Suspense fallback={null}>

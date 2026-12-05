@@ -6,9 +6,12 @@ import {
   MeshStandardMaterial,
   RepeatWrapping,
   SRGBColorSpace,
+  Vector2,
 } from 'three';
 import { useGLTF } from '@react-three/drei';
+import { skyUniforms } from '../atmosphere/skyState';
 import { baseHeight, type Placed } from '../layout';
+import { wetUniform } from '../weather/wet';
 import { EaveDrips } from './EaveDrips';
 
 // The cabin (docs/rain-assets.md): an old countryside house under a roof
@@ -33,8 +36,10 @@ const CABIN_FLOOR = 0.06;
 const SLAB_HALF: [number, number] = [0.91, 0.483];
 /** The rooms inside the walls: length, height and depth, metres. */
 const ROOM: [number, number, number] = [8.9, 2.3, 4.9];
-/** The colour of the lamplight in the doorways, dimmed to sit in the dusk. */
-const LAMPLIGHT = new Color('#ffd9a3').multiplyScalar(0.7);
+/** The colour of the lamplight. */
+const LAMP = '#ffd9a3';
+/** Where the two paper doors are: just outside the long walls, in z. */
+const DOORS = [-3.05, 3.05];
 /**
  * The roof's edge, where the water leaves it: half its length and half its
  * depth, and its height above the floor, metres.
@@ -46,6 +51,84 @@ const ROOF_EDGE = 2.26;
 const NO_EAVE = new URLSearchParams(location.search).get('eave') === '0';
 /** How deep the footing under the slab goes, metres. */
 const FOOTING = 1.8;
+
+/**
+ * Rain on the cabin. Only what is open to the sky gets wet: the top of the
+ * roof, not its underside, the walls or the floor in under the eaves. Wet
+ * tin is darker and shines, water runs down its furrows in streaks, and it
+ * holds a little of the sky.
+ */
+function wetRoof(material: MeshStandardMaterial, floor: number, place: Placed) {
+  // Which way the roof's furrows run on the map: across the cabin's depth.
+  const turn = (-place.facing * Math.PI) / 180;
+  const uniforms = {
+    uFloor: { value: floor },
+    uMiddle: { value: new Vector2(place.x, place.z) },
+    uAcross: { value: new Vector2(Math.sin(turn), Math.cos(turn)) },
+  };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uWet = wetUniform;
+    shader.uniforms.uClock = skyUniforms.uClock;
+    shader.uniforms.uPhase = skyUniforms.uPhase;
+    shader.uniforms.uFloor = uniforms.uFloor;
+    shader.uniforms.uMiddle = uniforms.uMiddle;
+    shader.uniforms.uAcross = uniforms.uAcross;
+    shader.vertexShader = `varying vec3 vCabinAt;
+varying float vCabinUp;
+${shader.vertexShader}`.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+      vCabinAt = (modelMatrix * vec4(transformed, 1.0)).xyz;
+      vCabinUp = normalize(mat3(modelMatrix) * objectNormal).y;`
+    );
+    shader.fragmentShader = `uniform float uWet;
+uniform float uClock;
+uniform float uPhase;
+uniform float uFloor;
+uniform vec2 uMiddle;
+uniform vec2 uAcross;
+varying vec3 vCabinAt;
+varying float vCabinUp;
+// How wet this spot is, and how much water is running over it just now.
+float cabinWet;
+float cabinRun;
+float cabinHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+${shader.fragmentShader}`
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        // The roof's top: facing up, and above the height of a head.
+        cabinWet = uWet * smoothstep(0.15, 0.4, vCabinUp) * smoothstep(1.7, 2.1, vCabinAt.y - uFloor);
+        // Water runs down the furrows in streaks: each furrow has its own
+        // pace, and a pulse of water passes down it now and then.
+        vec2 flat_ = vCabinAt.xz - uMiddle;
+        float down = abs(dot(flat_, uAcross));
+        float furrow = floor(dot(flat_, vec2(uAcross.y, -uAcross.x)) / 0.21);
+        float own = cabinHash(vec2(furrow, 3.0));
+        cabinRun = smoothstep(0.75, 1.0, sin(down * (2.2 + own) - uClock * (2.0 + 2.0 * own) + own * 40.0));
+        diffuseColor.rgb *= mix(1.0, 0.7, cabinWet);`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, mix(0.42, 0.2, cabinRun), cabinWet);`
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        // Wet tin holds the sky, most where it is seen at a slant, and the
+        // running water catches it a little more.
+        vec3 cabinSky = mix(vec3(0.42, 0.5, 0.75), vec3(0.06, 0.1, 0.22), uPhase);
+        float slant = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0);
+        totalEmissiveRadiance += cabinSky * cabinWet * (0.02 + 0.22 * slant) * (1.0 + 0.6 * cabinRun);`
+      );
+  };
+  material.customProgramCacheKey = () => 'rain-cabin-v1';
+}
 
 /**
  * A paper door lit from behind: pale paper between dark wooden bars, one
@@ -92,9 +175,12 @@ function paperDoorTexture() {
 /** The cabin at its place. */
 export function Cabin({
   place,
+  light,
   onPick,
 }: {
   place: Placed;
+  /** How bright the lamp inside is, 0 to 1. */
+  light: number;
   onPick: (place: Placed) => void;
 }) {
   const { scene } = useGLTF(CABIN_URL);
@@ -109,13 +195,18 @@ export function Cabin({
     material.metalness = 0;
     // A little warmer than its picture, which goes very blue in the dusk.
     material.color.setRGB(1.1, 1.03, 0.92);
+    wetRoof(material, baseHeight(place) + CABIN_FLOOR, place);
     mesh.geometry.computeBoundingBox();
     // How far the underside of its slab is below its own origin.
     const rest = -mesh.geometry.boundingBox!.min.y * CABIN_SCALE[1];
     return { geometry: mesh.geometry, material, rest };
-  }, [scene]);
+  }, [scene, place]);
   useEffect(() => () => material.dispose(), [material]);
   const paper = useMemo(() => paperDoorTexture(), []);
+  const lampColor = useMemo(
+    () => new Color(LAMP).multiplyScalar(0.12 + 0.6 * light),
+    [light]
+  );
   useEffect(() => () => paper.dispose(), [paper]);
   // The top of the floor, in the world.
   const floor = baseHeight(place) + CABIN_FLOOR;
@@ -148,8 +239,20 @@ export function Cabin({
           keeps the eye from seeing straight through the house. */}
       <mesh position-y={ROOM[1] / 2 + 0.02}>
         <boxGeometry args={ROOM} />
-        <meshBasicMaterial color={LAMPLIGHT} map={paper} />
+        <meshBasicMaterial color={lampColor} map={paper} />
       </mesh>
+      {/* What comes through the two paper doors: a warm pool on the floor
+          and the posts under each eave, fading before the eave's edge. */}
+      {DOORS.map((z) => (
+        <pointLight
+          key={z}
+          position={[0, 1.25, z]}
+          color={LAMP}
+          intensity={5.5 * light}
+          distance={8}
+          decay={2}
+        />
+      ))}
       {/* The island falls away to the beach under the seaward side: a
           plain stone footing carries the floor out over the slope. */}
       <mesh position-y={-FOOTING / 2 - 0.05}>

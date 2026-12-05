@@ -189,6 +189,7 @@ export default function RainWorld() {
   const lamps = useControls('불빛', {
     parasol: { label: '파라솔', value: 1, min: 0, max: 1, step: 0.01 },
     tent: { label: '텐트', value: 1, min: 0, max: 1, step: 0.01 },
+    cabin: { label: '오두막', value: 1, min: 0, max: 1, step: 0.01 },
   });
 
   useControls('좌표', {
@@ -259,6 +260,7 @@ export default function RainWorld() {
           turf={show.grass}
           parasolLight={lamps.parasol}
           tentLight={lamps.tent}
+          cabinLight={lamps.cabin}
           onPick={(place) => mode !== 'seat' && setAsking(place)}
         />
         <Rig
