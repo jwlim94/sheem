@@ -9,6 +9,7 @@ import {
 } from 'three';
 import { useGLTF } from '@react-three/drei';
 import { baseHeight, type Placed } from '../layout';
+import { EaveDrips } from './EaveDrips';
 
 // The cabin (docs/rain-assets.md): an old countryside house under a roof
 // of corrugated tin that comes far out on both long sides as eaves, on
@@ -34,6 +35,15 @@ const SLAB_HALF: [number, number] = [0.91, 0.483];
 const ROOM: [number, number, number] = [8.9, 2.3, 4.9];
 /** The colour of the lamplight in the doorways, dimmed to sit in the dusk. */
 const LAMPLIGHT = new Color('#ffd9a3').multiplyScalar(0.7);
+/**
+ * The roof's edge, where the water leaves it: half its length and half its
+ * depth, and its height above the floor, metres.
+ */
+const ROOF_HALF: [number, number] = [6.28, 4.93];
+const ROOF_EDGE = 2.26;
+// ?eave=0 opens the world without the water off the eaves, to tell whether a
+// fault in drawing comes from it.
+const NO_EAVE = new URLSearchParams(location.search).get('eave') === '0';
 /** How deep the footing under the slab goes, metres. */
 const FOOTING = 1.8;
 
@@ -124,6 +134,15 @@ export function Cabin({
         position-y={rest - SLAB * CABIN_SCALE[1]}
         scale={CABIN_SCALE}
       />
+      {/* Water off the roof's edge, the reason to stand here. */}
+      {!NO_EAVE && (
+        <EaveDrips
+          place={place}
+          half={ROOF_HALF}
+          edge={ROOF_EDGE}
+          base={floor}
+        />
+      )}
       {/* Lamplight inside. Nobody goes in, so the inside is only this: a
           warm box filling the rooms, which shows in the open doorways and
           keeps the eye from seeing straight through the house. */}

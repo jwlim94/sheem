@@ -223,6 +223,8 @@ export function TreeDrips({ stems, alongs, faces, floors, sway }: Props) {
       geometry={made.geometry}
       material={made.material}
       frustumCulled={false}
+      // After the sea, like the rain, or the sea paints over it.
+      renderOrder={2}
     />
   );
 }
