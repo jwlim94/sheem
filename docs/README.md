@@ -4,6 +4,8 @@ Planning baseline: **2026-09-28**. Proposed architecture and acceptance targets 
 
 | Document | Purpose |
 | --- | --- |
+| [빗소리 월드 SOT](rain-world.md) | **Current focus.** Source of truth for the rain world that takes over `/`: decisions, legacy URL moves, open questions. Overrides the other documents where they conflict |
+| [빗소리 월드 에셋 명세서](rain-assets.md) | Per-asset spec sheets for the rain world (size, triangle budget, separate parts, sound surfaces, prompts), written before any model is generated |
 | [Portfolio character study](portfolio-character.md) | Original/refined Happy Hustle Boy comparison, provenance and animation limits |
 | [Room opening](portfolio-room.md) | The portfolio, at `/portfolio` (it was `/portfolio/7` until 2026-11-24): his story from his room, scroll-driven |
 | [Compiled story](portfolio-story.md) | Lusion-style scroll portfolio at `/portfolio/6`: CS education and work told through morphing particles |

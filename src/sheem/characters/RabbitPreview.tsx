@@ -186,7 +186,7 @@ export function RabbitPreview() {
         </Canvas>
       </PreviewError>
       <header className="rabbit-heading">
-        <Link to="/" className="rabbit-brand">
+        <Link to="/legacy" className="rabbit-brand">
           sheem.
         </Link>
         <p>A little companion</p>
@@ -228,7 +228,7 @@ export function RabbitPreview() {
           </div>
           <Link
             className="rabbit-walk-link"
-            to={`/playground/rabbit/walk${character === 'Duck' ? '?character=duck' : ''}`}
+            to={`/legacy/playground/rabbit/walk${character === 'Duck' ? '?character=duck' : ''}`}
           >
             Walk in the meadow
           </Link>
