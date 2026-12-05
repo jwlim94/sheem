@@ -208,9 +208,9 @@ export const PLACED: Placed[] = [
     id: 'bench-north',
     kind: 'bench',
     label: '숲 벤치',
-    x: 0,
-    z: -13.3,
-    facing: 0,
+    x: 3,
+    z: -14.6,
+    facing: 9,
     size: [2.5, 0.57, 0.86],
     seats: [
       seat('bench-north-a', '숲 벤치 왼쪽', [-0.6, 1.16, 0], 'sit', 0, 5),
@@ -289,28 +289,27 @@ export const PATHS: [number, number][][] = [
   ],
 ];
 
-/** Where the grove grows: the north half of the flat top. */
-export const GROVE = { zMax: -5, reach: 0.72 };
+/**
+ * The shade tree: one big old tree on the north-west of the flat top, between
+ * the forest bench and the tent, to sit under and listen to the rain. The
+ * rest of the top stays open, so the sea shows all round.
+ */
+export const TREE = { x: -6.8, z: -11.2 };
 
-/** Deterministic tree positions in the grove, outside the trail loop and clear of the places. */
-export const TREES: { x: number; z: number; s: number }[] = (() => {
-  let seed = 11;
-  const rnd = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
-  const out: { x: number; z: number; s: number }[] = [];
-  for (let tries = 0; out.length < 26 && tries < 4000; tries++) {
-    const x = (rnd() * 2 - 1) * ISLAND.rx;
-    const z = -rnd() * ISLAND.rz + 4;
-    const s = 0.6 + rnd() * 0.45;
-    const e = Math.hypot(x / TRAIL.rx, z / TRAIL.rz);
-    if (shore(x, z) > GROVE.reach || z > GROVE.zMax + rnd() * 5) continue;
-    if (e < 1.2) continue; // the loop and the open middle stay clear
-    if (Math.abs(x) < 2 && z < -11) continue; // the bench's view north
-    if (PLACED.some((p) => Math.hypot(p.x - x, p.z - z) < 6.5)) continue;
-    if (out.some((t) => Math.hypot(t.x - x, t.z - z) < 3.2)) continue;
-    out.push({ x, z, s });
-  }
-  return out;
-})();
+/**
+ * A second trunk stands beside the first for now, to choose between the two
+ * (docs/rain-assets.md).
+ */
+export const TREE_TRIAL = { x: -16.5, z: -8.5 };
+/** And a third, on the first one's other side. */
+export const TREE_TRIAL_B = { x: 4.5, z: -14.5 };
+
+/** The ground under the tree's crown. */
+export const GROVE = {
+  glade: { x: TREE.x, z: TREE.z, radius: 5 },
+};
+
+/** Where trunks stand, for the lawn to clear. `s` scales the bare patch. */
+export const TREES: { x: number; z: number; s: number }[] = [
+  { x: TREE.x, z: TREE.z, s: 1.2 },
+];

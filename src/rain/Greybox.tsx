@@ -1,11 +1,9 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo } from 'react';
 import {
   BufferGeometry,
   Float32BufferAttribute,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
-  InstancedMesh,
-  Object3D,
   PlaneGeometry,
 } from 'three';
 import type { ThreeEvent } from '@react-three/fiber';
@@ -16,14 +14,15 @@ import {
   PATHS,
   PLACED,
   PLAZA,
+  TREE,
   TRAIL,
-  TREES,
   type Kind,
   type Placed,
 } from './layout';
 import { devState } from './dev/devState';
 import { createLawn, PILE_LAYERS, turfShown } from './ground/turf';
 import { Bench } from './places/Bench';
+import { ShadeTree } from './places/ShadeTree';
 import { Parasol } from './places/Parasol';
 import { Tent } from './places/Tent';
 
@@ -102,38 +101,6 @@ const densify = (points: [number, number][], step = 2) => {
   out.push(points[points.length - 1]);
   return out;
 };
-
-function Trees() {
-  const trunks = useRef<InstancedMesh>(null);
-  const crowns = useRef<InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const o = new Object3D();
-    TREES.forEach((t, i) => {
-      const y = groundHeight(t.x, t.z);
-      o.position.set(t.x, y + 1.5 * t.s, t.z);
-      o.scale.set(t.s, t.s, t.s);
-      o.updateMatrix();
-      trunks.current!.setMatrixAt(i, o.matrix);
-      o.position.set(t.x, y + 6 * t.s, t.z);
-      o.updateMatrix();
-      crowns.current!.setMatrixAt(i, o.matrix);
-    });
-    trunks.current!.instanceMatrix.needsUpdate = true;
-    crowns.current!.instanceMatrix.needsUpdate = true;
-  }, []);
-  return (
-    <>
-      <instancedMesh ref={trunks} args={[undefined, undefined, TREES.length]}>
-        <cylinderGeometry args={[0.3, 0.4, 3, 6]} />
-        <meshStandardMaterial color="#5b4a3a" />
-      </instancedMesh>
-      <instancedMesh ref={crowns} args={[undefined, undefined, TREES.length]}>
-        <coneGeometry args={[2.6, 7, 7]} />
-        <meshStandardMaterial color="#3f6b46" flatShading />
-      </instancedMesh>
-    </>
-  );
-}
 
 export function Greybox({
   wireframe,
@@ -257,7 +224,9 @@ export function Greybox({
           <Bench key={p.id} place={p} onPick={onPick} />
         ))}
       </Suspense>
-      <Trees />
+      <Suspense fallback={null}>
+        <ShadeTree shape="dome" x={TREE.x} z={TREE.z} />
+      </Suspense>
     </group>
   );
 }

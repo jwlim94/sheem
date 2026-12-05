@@ -45,12 +45,16 @@ const ZONES: {
 }[] = [
   { name: '해안선', color: '#7fb4ff', pts: COAST, at: [0, ISLAND.rz + 3] },
   {
-    name: '숲',
+    name: '나무 아래',
     color: '#7ddc7a',
-    pts: ellipse(ISLAND.rx * GROVE.reach, ISLAND.rz * GROVE.reach).filter(
-      ([, z]) => z < GROVE.zMax
+    pts: ellipse(
+      GROVE.glade.radius,
+      GROVE.glade.radius,
+      GROVE.glade.x,
+      GROVE.glade.z,
+      32
     ),
-    at: [-9, -12],
+    at: [GROVE.glade.x, GROVE.glade.z],
   },
   {
     name: '광장',
